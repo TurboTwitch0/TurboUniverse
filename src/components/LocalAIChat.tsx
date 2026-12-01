@@ -45,7 +45,13 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
   const nextId = useRef(1 + Math.max(-1, ...[...sessions.values()].flatMap(session => session.messages.map(message => message.id))));
   const visible = useRef(active);
   const previousStarter = useRef({ prompt: initialPrompt, request: starterRequest });
+  const draftRevision = useRef(0);
   const promptError = getLocalPromptError(prompt);
+
+  function setDraft(value: string) {
+    draftRevision.current += 1;
+    setPrompt(value);
+  }
 
   useEffect(() => {
     sessions.set(activity.title, { messages, prompt });
@@ -72,7 +78,7 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     if (!active && generating.current) { setStopping(true); stopLocalReply(); }
   }, [active]);
   useEffect(() => {
-    if (initialPrompt && (initialPrompt !== previousStarter.current.prompt || starterRequest !== previousStarter.current.request)) setPrompt(initialPrompt);
+    if (initialPrompt && (initialPrompt !== previousStarter.current.prompt || starterRequest !== previousStarter.current.request)) setDraft(initialPrompt);
     previousStarter.current = { prompt: initialPrompt, request: starterRequest };
   }, [initialPrompt, starterRequest]);
   useEffect(() => {
@@ -95,7 +101,7 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     const previous = sessions.get(item.title);
     setActivity(item);
     setMessages(previous?.messages || []);
-    setPrompt(previous?.prompt || '');
+    setDraft(previous?.prompt || '');
     setFollowing(true);
     setError('');
   }
@@ -129,6 +135,7 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     const user: Message = { id: nextId.current++, role: 'user', content: question };
     const answerId = nextId.current++;
     const history = [...messages, user];
+    const sentDraftRevision = draftRevision.current;
     let streamedReply = '';
     setMessages([...history, { id: answerId, role: 'assistant', content: '' }]);
     setPrompt(''); setError(''); setBusy(true); setStopping(false); setFollowing(true);
@@ -143,7 +150,8 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     } catch (cause) {
       if (attempt.current !== current) return;
       const recovery = recoverFailedLocalReply(history, { id: answerId, role: 'assistant', content: streamedReply }, user.id, question);
-      setPrompt(recovery.prompt);
+      // A newer draft (including an intentional clear) owns the composer.
+      if (draftRevision.current === sentDraftRevision) setPrompt(recovery.prompt);
       setMessages(recovery.messages);
       unloadLocalAI(); setStatus('idle');
       const failure = cause instanceof Error ? cause.message : 'The model could not finish. Try a shorter prompt.';
@@ -166,14 +174,14 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     <div className="ai-workspace">
       <aside className="ai-sidebar" aria-label="Choose an AI activity"><span className="eyebrow">MAKE SPACE FOR</span><div className="ai-modes">{activities.map(item => <button key={item.title} aria-pressed={activity.title === item.title} disabled={busy} onClick={() => chooseActivity(item)}>{item.title}<ArrowUpRight size={15} /></button>)}</div><p>No sign-in, subscription, or hosted AI service. Generation uses your device’s graphics hardware.</p></aside>
       <div className="ai-chat">
-        <div className="ai-chat-top"><div><h2>{activity.title}</h2><p>{activity.hint}</p></div><button className="text-button" disabled={busy || (!messages.length && !prompt)} onClick={() => { setMessages([]); setPrompt(''); setError(''); input.current?.focus(); }}><RotateCcw size={14} />Clear chat</button></div>
+        <div className="ai-chat-top"><div><h2>{activity.title}</h2><p>{activity.hint}</p></div><button className="text-button" disabled={busy || (!messages.length && !prompt)} onClick={() => { setMessages([]); setDraft(''); setError(''); input.current?.focus(); }}><RotateCcw size={14} />Clear chat</button></div>
         <div className="ai-messages" ref={conversation} role="log" aria-label="Local AI conversation" aria-live="polite" aria-relevant="additions text" aria-busy={busy} onScroll={event => { const element = event.currentTarget; setFollowing(element.scrollHeight - element.scrollTop - element.clientHeight < 60); }}>
           {!messages.length && <div className="ai-welcome"><Sparkles size={27} /><h3>{status === 'ready' ? 'What are you curious about?' : 'Your next idea is waiting.'}</h3><p>{status === 'ready' ? 'Try a starter, or ask something in your own words.' : 'Download the free model above when you’re ready.'}</p></div>}
           {messages.map(message => <article className={`ai-message ai-message-${message.role}`} key={message.id}><strong>{message.role === 'user' ? 'You' : 'On-device AI · Qwen2.5'}</strong><p>{message.content || (busy ? 'Thinking…' : 'Generation stopped.')}</p>{message.role === 'assistant' && message.content.trim() && <AIReplyTools text={message.content} label={`AI reply ${message.id + 1}`} disabled={busy && message.id === messages.at(-1)?.id} />}</article>)}
         </div>
         {!following && !!messages.length && <button className="ai-scroll-latest" onClick={() => setFollowing(true)}>Jump to latest reply</button>}
         <div className="ai-starters" aria-label="AI starter prompts"><button disabled={busy || engineBusy || status !== 'ready'} onClick={() => void send(activity.prompt)}>{activity.prompt}<ArrowUpRight size={14} /></button></div>
-        <form className="ai-composer" aria-describedby={noticeId} onSubmit={event => { event.preventDefault(); void send(prompt); }}><label htmlFor={promptId}>Your prompt</label><textarea id={promptId} ref={input} value={prompt} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void send(prompt); } }} aria-describedby={`${shortcutId}${promptError ? ` ${limitId}` : ''}`} aria-invalid={!!promptError} placeholder={`Ask a ${activity.title.toLowerCase()} question…`} rows={3} maxLength={2000} disabled={busy} /><span className="ai-keyboard-hint" id={shortcutId}>Ctrl or ⌘ + Enter to send · Enter for a new line</span>{promptError && <p className="ai-prompt-limit" id={limitId} role="status">{promptError}</p>}<div><span>{prompt.length} / 2,000</span>{busy ? <button className="secondary-button" type="button" disabled={stopping} onClick={() => { setStopping(true); stopLocalReply(); }}><Square size={13} />{stopping ? 'Stopping reply…' : 'Stop reply'}</button> : <button className="primary-button" type="submit" disabled={!prompt.trim() || !!promptError || engineBusy || status !== 'ready'}><Send size={15} />Send prompt</button>}</div></form>
+        <form className="ai-composer" aria-describedby={noticeId} onSubmit={event => { event.preventDefault(); void send(prompt); }}><label htmlFor={promptId}>Your prompt</label><textarea id={promptId} ref={input} value={prompt} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void send(prompt); } }} aria-describedby={`${shortcutId}${promptError ? ` ${limitId}` : ''}`} aria-invalid={!!promptError} placeholder={`Ask a ${activity.title.toLowerCase()} question…`} rows={3} maxLength={2000} disabled={busy} /><span className="ai-keyboard-hint" id={shortcutId}>Ctrl or ⌘ + Enter to send · Enter for a new line</span>{promptError && <p className="ai-prompt-limit" id={limitId} role="status">{promptError}</p>}<div><span>{prompt.length} / 2,000</span>{busy ? <button className="secondary-button" type="button" disabled={stopping} onClick={() => { setStopping(true); stopLocalReply(); }}><Square size={13} />{stopping ? 'Stopping reply…' : 'Stop reply'}</button> : <button className="primary-button" type="submit" disabled={!prompt.trim() || !!promptError || engineBusy || status !== 'ready'}><Send size={15} />Send prompt</button>}</div></form>
       </div>
     </div>
   </section>;

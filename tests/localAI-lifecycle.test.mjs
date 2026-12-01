@@ -104,6 +104,60 @@ test('Shared workspaces keep a loaded model until the last workspace leaves', as
   assert.equal(local.getLocalAIState().status, 'idle');
 });
 
+test('Unloading and reloading isolate late old output from a new conversation', async t => {
+  const oldGate = deferred(), newGate = deferred();
+  t.after(() => { oldGate.resolve(); newGate.resolve(); });
+  const { local, workers } = await fixture(t, async function* (request) {
+    if (request.messages.at(-1).content === 'Old question') {
+      yield chunk('Old partial'); await oldGate.promise; yield chunk(' stale output');
+    } else {
+      yield chunk('New partial'); await newGate.promise; yield chunk(' complete');
+    }
+  });
+  const oldUpdates = [], newUpdates = [];
+  const old = local.generateLocalReply([{ role: 'user', content: 'Old question' }], 'Chat', text => oldUpdates.push(text));
+  const cancelled = assert.rejects(old, { name: 'AbortError' });
+  await tick(); local.unloadLocalAI(); await cancelled;
+  assert.equal(workers[0].terminated, true);
+  await local.loadLocalAI(() => {});
+  const fresh = local.generateLocalReply([{ role: 'user', content: 'New question' }], 'Writing', text => newUpdates.push(text));
+  await tick(); oldGate.resolve(); await tick();
+  assert.deepEqual(oldUpdates, ['Old partial'], 'Terminated streams cannot publish late output');
+  assert.equal(local.getLocalAIState().busy, true, 'Old cleanup cannot release the new generation');
+  assert.equal(workers[1].terminated, false);
+  newGate.resolve();
+  assert.equal(await fresh, 'New partial complete');
+  assert.deepEqual(newUpdates, ['New partial', 'New partial complete']);
+  assert.equal(local.getLocalAIState().busy, false);
+});
+
+test('Cancelled model loading cannot overwrite a newer load progress or worker', async t => {
+  const { local, workers } = await fixture(t, async function* () { yield chunk('Reply'); });
+  local.unloadLocalAI();
+  const loads = [];
+  globalThis.localAITestFactory = (worker, model, options) => new Promise(resolve => {
+    loads.push({ worker, options, resolve: () => resolve({ chat: { completions: { create: async function* () { yield chunk('Ready reply'); } } }, interruptGenerate() {} }) });
+  });
+  t.after(() => { for (const load of loads) load.resolve(); });
+  const first = local.loadLocalAI(() => {});
+  const cancelled = assert.rejects(first, { name: 'AbortError' });
+  await tick(); assert.equal(loads.length, 1);
+  local.unloadLocalAI(); await cancelled;
+  const progress = [];
+  const second = local.loadLocalAI(value => progress.push(value));
+  await tick(); assert.equal(loads.length, 2);
+  loads[1].options.initProgressCallback({ progress: .4, text: 'New loading' });
+  loads[0].options.initProgressCallback({ progress: .9, text: 'Stale progress' });
+  loads[0].resolve(); await tick();
+  assert.equal(local.getLocalAIState().status, 'loading');
+  assert.equal(local.getLocalAIState().progress, .4);
+  assert.equal(workers[1].terminated, true);
+  assert.equal(workers[2].terminated, false);
+  loads[1].resolve(); await second;
+  assert.equal(local.getLocalAIState().status, 'ready');
+  assert.deepEqual(progress, [0, .4, 1]);
+});
+
 test('The latest prompt is passed in full or rejected before generation, including multibyte text', async t => {
   const requests = [];
   const { local } = await fixture(t, async function* (request) { requests.push(request); yield chunk('Reply'); });
