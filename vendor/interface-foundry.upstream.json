@@ -1,7 +1,7 @@
 {
   "name": "Interface Foundry",
   "repository": "https://github.com/TurboTwitch0/INTERFACE-FOUNDRY",
-  "commit": "1e8704c06a4518608631c93efdea69a34329ed09",
+  "commit": "4017116d6e46fdbe3cf335130e26a1c971f75cfd",
   "visibilityAtReview": "public",
   "license": "MIT",
   "copyright": "2026 TurboTwitch0",
@@ -36,11 +36,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "3bb72b8fd544159376b16af460f5da41213f7a4690a8dcb32ea41ca15c18b36d"
+      "sha256": "e94d8e90f6f86f13d09bf7c32d8bc5850205660037e536faeb3189394573e555"
     },
     {
       "path": "assets/app.js",
-      "sha256": "03e987dfa80c73ac2cdce3132ee72f1cbe498964f896bd79982e1a0117e45104"
+      "sha256": "9c44f43625f6876da242bcd18cbfbac26ed73ad6a45d1d04c73d09c295443bdf"
     },
     {
       "path": "assets/fonts/BarlowCondensed-ExtraBold.ttf",
@@ -232,7 +232,7 @@
     },
     {
       "path": "test/site-interactions.test.mjs",
-      "sha256": "5208f061ee058478550e22a64e23980bf5b97bebc2f624f4c67b71dbd27a8cb9"
+      "sha256": "6d2bb5c7cee5304ab667c49817aaec4651692ec6fa1d64ee8700256ef7646dd1"
     },
     {
       "path": "vercel.json",

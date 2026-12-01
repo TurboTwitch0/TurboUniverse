@@ -8,7 +8,11 @@ The live design lab supports creating and editing notes or decisions, searching,
 filtering, deleting with undo, and exporting the collection as JSON. Notes stay
 in this browser using local storage when available; the workspace reports when
 changes are temporary. Closing an editor with unsaved changes offers a choice to
-keep editing or discard the draft. Resetting the demo requires a second
+keep editing or discard the draft. Leaving or reloading the document also
+requests the browser's
+unsaved-changes confirmation while the note editor has changed fields. Saving,
+discarding, or restoring the original field values removes that leave guard.
+Resetting the demo requires a second
 confirmation click.
 
 If another tab changes the saved collection before this tab writes, its newer

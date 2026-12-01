@@ -165,6 +165,8 @@ async function loadApp({ storage = memoryStorage(), fetch: fetchStub = async () 
   const window = {
     localStorage: storage, isSecureContext: true,
     addEventListener(name, handler) { listeners.set(name, handler); },
+    removeEventListener(name, handler) { if (listeners.get(name) === handler) listeners.delete(name); },
+    dispatchEvent(event) { listeners.get(event.type)?.(event); return !event.defaultPrevented; },
     getSelection() { return { removeAllRanges() {}, addRange() {} }; },
     confirm() { return true; },
     reloads: 0, location: { reload() { window.reloads++; } }
@@ -197,6 +199,84 @@ async function loadApp({ storage = memoryStorage(), fetch: fetchStub = async () 
   } catch (error) { dispose(); throw error; }
   return { document, window, storage, copied, blobs, dispose, get: selector => document.querySelector(selector), all: selector => document.querySelectorAll(selector) };
 }
+
+function pageLeave(app) {
+  const event = { type: 'beforeunload', defaultPrevented: false, returnValue: undefined, preventDefault() { this.defaultPrevented = true; } };
+  app.window.dispatchEvent(event);
+  return event;
+}
+
+test('page leave protects an unsaved note without closing, saving, or losing its draft', async t => {
+  const app = await loadApp();
+  t.after(app.dispose);
+  const stored = [...app.storage.values];
+  app.get('#new-note').click();
+  app.get('#note-title').value = 'Unfinished public fixture';
+  app.get('#note-body').value = 'Keep this unsaved draft.';
+  app.get('#note-kind').value = 'decision';
+  app.get('#note-form').emit('input');
+  const leave = pageLeave(app);
+  assert.equal(leave.defaultPrevented, true, 'reload or navigation must request native leave confirmation while the editor is dirty');
+  assert.equal(leave.returnValue, '', 'the legacy beforeunload confirmation contract is also set');
+  assert.equal(app.get('#note-dialog').open, true);
+  assert.equal(app.get('#note-title').value, 'Unfinished public fixture');
+  assert.equal(app.get('#note-body').value, 'Keep this unsaved draft.');
+  assert.equal(app.get('#note-kind').value, 'decision');
+  assert.deepEqual([...app.storage.values], stored, 'the leave guard never persists a draft or changes storage namespaces');
+});
+
+test('page leave is inactive for unchanged, exactly reverted, and closed note editors', async t => {
+  const app = await loadApp();
+  t.after(app.dispose);
+  assert.equal(pageLeave(app).defaultPrevented, false, 'a closed editor does not block navigation');
+  for (const open of [() => app.get('#new-note').click(), () => app.get('.note-open').click()]) {
+    open();
+    assert.equal(pageLeave(app).defaultPrevented, false, 'opening an unchanged editor does not block navigation');
+    for (const selector of ['#note-title', '#note-body', '#note-kind']) {
+      const field = app.get(selector), original = field.value;
+      field.value = selector === '#note-kind' ? (original === 'note' ? 'decision' : 'note') : `${original} `;
+      field.emit(selector === '#note-kind' ? 'change' : 'input');
+      assert.equal(pageLeave(app).defaultPrevented, true, `${selector} alone marks the editor dirty`);
+      field.value = original;
+      field.emit(selector === '#note-kind' ? 'change' : 'input');
+      assert.equal(pageLeave(app).defaultPrevented, false, `${selector} reverted exactly clears the leave guard`);
+    }
+    app.get('#close-note').click();
+    await settle();
+    assert.equal(app.get('#note-dialog').open, false);
+    assert.equal(pageLeave(app).defaultPrevented, false);
+  }
+});
+
+test('page leave clears after Save or explicit Discard and preserves in-app Escape choices', async t => {
+  const app = await loadApp();
+  t.after(app.dispose);
+  const stored = [...app.storage.values];
+  app.get('.note-open').click();
+  app.get('#note-body').value += ' Unsaved edit.';
+  app.get('#note-body').emit('input');
+  app.get('#note-dialog').emit('cancel');
+  assert.equal(app.get('#note-discard-confirmation').hidden, false);
+  assert.equal(pageLeave(app).defaultPrevented, true, 'an in-app discard choice does not silently clear the draft guard');
+  app.get('#keep-editing-note').click();
+  assert.equal(pageLeave(app).defaultPrevented, true);
+  app.get('#cancel-note').click();
+  app.get('#discard-note').click();
+  await settle();
+  assert.equal(pageLeave(app).defaultPrevented, false, 'explicit discard clears the page-leave guard');
+  assert.deepEqual([...app.storage.values], stored);
+  app.get('.note-open').click();
+  app.get('#note-title').value = 'Saved public fixture';
+  app.get('#note-kind').value = 'decision';
+  app.get('#note-form').emit('input');
+  assert.equal(pageLeave(app).defaultPrevented, true);
+  app.get('#note-form').emit('submit');
+  await settle();
+  assert.equal(app.get('#note-dialog').open, false);
+  assert.equal(pageLeave(app).defaultPrevented, false, 'saving closes the editor and clears the page-leave guard');
+  assert.deepEqual([...app.storage.values.keys()], [STORAGE_KEY]);
+  assert.ok(JSON.parse(app.storage.getItem(STORAGE_KEY)).notes.some(note => note.title === 'Saved public fixture' && note.kind === 'decision'));
+});
 
 test('workflow keyboard navigation, visual directions, and agent install controls remain connected', async t => {
   const app = await loadApp();

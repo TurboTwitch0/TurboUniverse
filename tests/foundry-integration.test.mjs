@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 const root = new URL('../', import.meta.url);
 test('Foundry source is pinned to the reviewed public revision with hosting identity excluded', async () => {
   const pinned = JSON.parse(await readFile(new URL('vendor/interface-foundry.upstream.json', root), 'utf8'));
-  assert.equal(pinned.commit, '1e8704c06a4518608631c93efdea69a34329ed09');
+  assert.equal(pinned.commit, '4017116d6e46fdbe3cf335130e26a1c971f75cfd');
   assert.equal(pinned.visibilityAtReview, 'public');
   assert.equal(pinned.license, 'MIT');
   assert.equal(pinned.files.length, 57);
@@ -34,8 +34,10 @@ test('Foundry navigations and files bypass the hub service worker without poison
   const writes = [];
   const self = { location: { origin: 'https://turbouniverse.vercel.app' }, addEventListener: (name, callback) => handlers.set(name, callback) };
   runInNewContext(await readFile(new URL('public/sw.js', root), 'utf8'), {
-    self, URL, Response, fetch: async () => new Response('TurboUniverse shell', { headers: { 'content-type': 'text/html' } }),
-    caches: { open: async () => ({ put: async (key) => writes.push(key) }) },
+    self, URL, Response, fetch: async request => request === '/offline-assets.json'
+      ? Response.json({ assets: ['/assets/hub.js'] })
+      : new Response('<script src="/assets/hub.js"></script>', { headers: { 'content-type': 'text/html' } }),
+    caches: { open: async () => ({ match: async () => undefined, addAll: async () => {}, put: async (key) => writes.push(key) }) },
   });
   const handler = handlers.get('fetch');
   let intercepted = 0;
@@ -45,7 +47,9 @@ test('Foundry navigations and files bypass the hub service worker without poison
   assert.equal(intercepted, 0);
   assert.deepEqual(writes, []);
   let response;
-  handler({ request: { method: 'GET', url: self.location.origin + '/', mode: 'navigate' }, respondWith: promise => { response = promise; } });
-  assert.equal(await (await response).text(), 'TurboUniverse shell');
-  assert.deepEqual(writes, ['/']);
+  const lifetimes = [];
+  handler({ request: { method: 'GET', url: self.location.origin + '/', mode: 'navigate' }, respondWith: promise => { response = promise; }, waitUntil: promise => lifetimes.push(promise) });
+  assert.equal(await (await response).text(), '<script src="/assets/hub.js"></script>');
+  await Promise.all(lifetimes);
+  assert.deepEqual(writes, ['/offline-assets.json', '/']);
 });

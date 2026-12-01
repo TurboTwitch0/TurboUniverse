@@ -14,7 +14,7 @@ import catalog from '../server/catalog.json' with { type: 'json' };
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.resolve(process.env.FOUNDRY_DIST_DIR || path.join(root, 'dist'));
 const output = path.resolve(process.env.FOUNDRY_OUTPUT_DIR || path.join(tmpdir(), 'turbo-universe', 'interface-foundry-integration'));
-const sourceCommit = '1e8704c06a4518608631c93efdea69a34329ed09';
+const sourceCommit = '4017116d6e46fdbe3cf335130e26a1c971f75cfd';
 const workflowNames = ['direction', 'audit', 'reference', 'reconstruct', 'verify'];
 const report = { sourceCommit, startedAt: new Date().toISOString(), output, checks: [], browserErrors: [], networkErrors: [], screenshots: [] };
 const app = express();

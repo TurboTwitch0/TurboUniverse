@@ -63,6 +63,7 @@ let activeNoteId = null;
 let noteReturnId = null;
 let noteDialogTrigger = null;
 let initialNoteValues;
+let noteLeaveGuardActive = false;
 let deletedEntry = null;
 let resetArmed = false;
 let resetTimer;
@@ -254,10 +255,28 @@ function readNoteValues() {
   return { title: noteTitle.value, body: noteBody.value, kind: noteKind.value };
 }
 
-function dismissNote() {
+function hasUnsavedNote() {
+  if (!noteDialog.open) return false;
   const { title, body, kind } = readNoteValues();
-  const changed = title !== initialNoteValues.title || body !== initialNoteValues.body || kind !== initialNoteValues.kind;
-  if (changed) {
+  return title !== initialNoteValues.title || body !== initialNoteValues.body || kind !== initialNoteValues.kind;
+}
+
+function guardNoteLeave(event) {
+  if (!hasUnsavedNote()) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+function syncNoteLeaveGuard() {
+  const dirty = hasUnsavedNote();
+  if (dirty === noteLeaveGuardActive) return;
+  noteLeaveGuardActive = dirty;
+  if (dirty) window.addEventListener('beforeunload', guardNoteLeave);
+  else window.removeEventListener('beforeunload', guardNoteLeave);
+}
+
+function dismissNote() {
+  if (hasUnsavedNote()) {
     noteDiscardConfirmation.hidden = false;
     keepEditingButton.focus();
   } else noteDialog.close();
@@ -291,6 +310,7 @@ function openNote(id, trigger) {
   noteDiscardConfirmation.hidden = true;
   document.querySelector('#delete-note').hidden = !entry;
   noteDialog.showModal();
+  syncNoteLeaveGuard();
   noteTitle.focus();
 }
 
@@ -363,7 +383,8 @@ document.querySelector('#close-note').addEventListener('click', dismissNote);
 document.querySelector('#cancel-note').addEventListener('click', dismissNote);
 keepEditingButton.addEventListener('click', keepEditingNote);
 document.querySelector('#discard-note').addEventListener('click', () => noteDialog.close());
-noteForm.addEventListener('input', () => { noteDiscardConfirmation.hidden = true; });
+noteForm.addEventListener('input', () => { noteDiscardConfirmation.hidden = true; syncNoteLeaveGuard(); });
+noteForm.addEventListener('change', syncNoteLeaveGuard);
 noteDialog.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.isComposing) return;
   // Repeated Escape presses can produce a non-cancelable native close request.
@@ -378,6 +399,7 @@ noteDialog.addEventListener('click', event => {
 });
 noteDialog.addEventListener('close', () => {
   if (noteDialog.open) return;
+  syncNoteLeaveGuard();
   focusEntry(noteReturnId);
   activeNoteId = null;
 });
