@@ -39,16 +39,9 @@ async function usableProjectSnapshot(response) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await cache.addAll(SHELL_FILES);
-
-    // Vite uses content hashes. Precache exactly the assets in this app shell.
-    const shell = await cache.match('/');
-    const html = await shell.text();
-    const assets = [...new Set([...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)].map((match) => match[1]))];
-    const offlineManifest = await cache.match('/offline-assets.json');
-    const deferred = offlineManifest ? (await offlineManifest.json()).assets : [];
-    const appAssets = deferred.filter(asset => typeof asset === 'string' && asset.startsWith('/assets/'));
-    await cache.addAll([...new Set([...assets, ...appAssets])]);
+    // A failed install must leave the previous page and its asset graph usable.
+    await cache.addAll(SHELL_FILES.filter(file => !['/', '/offline-assets.json'].includes(file)));
+    await cacheShellSnapshot(await fetch('/', { cache: 'reload' }));
     await self.skipWaiting();
   })());
 });
@@ -81,6 +74,27 @@ async function cacheResponse(cacheName, request, response) {
     } catch { /* Storage limits must not interrupt a successful live response. */ }
   }
   return response;
+}
+
+async function cacheShellSnapshot(response) {
+  if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('The app shell could not load.');
+  const html = await response.clone().text();
+  const assets = [...new Set([...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)].map(match => match[1]))];
+  if (!assets.some(asset => /\.js$/.test(asset))) throw new Error('The app shell has no entry script.');
+  const manifestResponse = await fetch('/offline-assets.json', { cache: 'reload' });
+  if (!manifestResponse.ok) throw new Error('The offline asset list could not load.');
+  const manifest = await manifestResponse.clone().json();
+  if (!Array.isArray(manifest.assets)) throw new Error('The offline asset list is invalid.');
+  const appAssets = manifest.assets.filter(asset => typeof asset === 'string' && asset.startsWith('/assets/'));
+  if (!assets.every(asset => appAssets.includes(asset))) throw new Error('The page and offline asset list are from different releases.');
+  const cache = await caches.open(SHELL_CACHE);
+  const missing = [];
+  for (const asset of [...new Set([...assets, ...appAssets])]) if (!(await cache.match(asset))) missing.push(asset);
+  if (missing.length) await cache.addAll(missing);
+  // Keep existing hashed assets for open tabs; publish the new page only after
+  // all of its entry and deferred screens are available for an offline launch.
+  await cache.put('/offline-assets.json', manifestResponse);
+  await cache.put('/', response);
 }
 
 // Cross-tab fetches can finish out of order. Serialize cache writes and keep
@@ -140,17 +154,20 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
+    let snapshot = Promise.resolve();
+    const reply = (async () => {
       try {
         const response = await fetch(request);
         if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
-          await cacheResponse(SHELL_CACHE, '/', response.clone());
+          snapshot = cacheShellSnapshot(response.clone()).catch(() => {});
         }
         return response;
       } catch {
         return (await caches.match('/', { cacheName: SHELL_CACHE })) || Response.error();
       }
-    })());
+    })();
+    event.respondWith(reply);
+    event.waitUntil(reply.then(() => snapshot).catch(() => {}));
     return;
   }
 

@@ -122,6 +122,8 @@ The importer reads publicly accessible pages within the supplied TurboHome direc
 
 Use **Get the app** for device instructions. Browsers that support installation offer a native install prompt. Safari supports Share → Add to Home Screen. Installation requires HTTPS or localhost. The production service worker retains the shell, deferred AI screen interfaces, local artwork, and last successful project list for offline browsing. The prewritten AI Sample tour works offline after the initial visit; real inference still requires the separately downloaded model and a compatible device. Adding, removing, uploading, and opening external websites require a connection. Failed or malformed collection refreshes retain the last loaded worlds and offer Retry. Unusable status-200 payloads cannot replace a valid offline collection, and upgrades skip poisoned snapshots; intentionally empty collections remain valid. Service worker upgrades carry the last offline collection into the new cache. Cross-tab fetches keep the newest complete valid snapshot; slow cache writes do not delay live browsing. This is a progressive web app, not an App Store or Play Store package.
 
+Offline page updates save the required entry files and deferred screens before replacing the last complete cached page. Interrupted downloads, a mismatched release manifest, or denied cache writes retain that working page. Online navigation continues while the worker prepares its offline snapshot, and existing hashed files remain available to open tabs.
+
 ## Validate
 
 ```sh
