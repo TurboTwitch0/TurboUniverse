@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discoverProjects } from '../src/discovery.ts';
+import catalog from '../server/catalog.json' with { type: 'json' };
 
 const worlds = [
   { id: 'play', title: 'TurboGames', description: 'Find a new adventure.', category: 'Gaming', type: 'website', featured: false, createdAt: '2026-01-02' },
@@ -35,4 +36,13 @@ test('sort modes are stable, handle missing dates, and preserve the source colle
   assert.deepEqual(discoverProjects(worlds, { ...options, sort: 'az' }).map(p => p.id), ['cafe', 'study', 'play']);
   assert.deepEqual(worlds.map(p => p.id), original);
   assert.deepEqual(discoverProjects(worlds, options).map(p => p.id), original);
+});
+
+test('TurboWorld is discoverable by its name and live globe, flight and camera features', () => {
+  const world = catalog.find(project => project.url === 'https://turboworld.vercel.app/');
+  assert.ok(world);
+  for (const search of ['TurboWorld', 'globe', 'live flights', 'camera']) {
+    assert.ok(discoverProjects(catalog, { ...options, search }).some(project => project.id === world.id), search);
+  }
+  assert.ok(discoverProjects(catalog, { ...options, search: 'TurboWorld', category: 'Tools', filter: 'website' }).some(project => project.id === world.id));
 });
