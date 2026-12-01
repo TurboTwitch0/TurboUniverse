@@ -121,7 +121,16 @@ function ProjectDetails({ project, onClose, onDelete, editable, saved, onToggleS
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const removeTrigger = useRef<HTMLButtonElement>(null);
+  const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
   const mounted = useRef(false);
+  useLayoutEffect(() => {
+    // Leave initial dialog focus on Close; only confirmation transitions move it.
+    if (wasConfirming.current === confirm) return;
+    wasConfirming.current = confirm;
+    (confirm ? cancelRemoval.current : removeTrigger.current)?.focus({ preventScroll: true });
+  }, [confirm]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useDialogFocus(ref, onClose, returnFocus);
   async function remove() {
@@ -143,7 +152,7 @@ function ProjectDetails({ project, onClose, onDelete, editable, saved, onToggleS
       <div className="detail-actions">{project.url && <a className="primary-button" href={project.url} target="_blank" rel="noopener noreferrer">{project.status === 'setup-pending' ? 'View project on GitHub' : getLinkCheck(project.url)?.action ?? `Explore ${project.type === 'app' ? 'app' : 'website'}`}<ArrowUpRight size={18} /></a>}{project.fileUrl && <a className="secondary-button" href={project.fileUrl} download={project.fileName}><Download size={18} />Download project</a>}<button className="secondary-button" onClick={onToggleSaved} aria-pressed={saved}><Star size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'World saved' : 'Save this world'}</button></div>
       <CopyWorldLink worldId={project.id} />
       <RelatedWorlds currentId={project.id} projects={projects} onSelect={onSelect} />
-      {editable && <div className="detail-bottom">{confirm ? <div className="delete-confirm"><span>Remove from your universe?</span><button className="danger-button" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove'}</button><button className="text-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div> : <><span>PART OF THE TURBO UNIVERSE</span><button className="text-button" onClick={() => setConfirm(true)}><Trash2 size={14} /> Remove project</button></>}{error && <p className="form-error" role="alert">{error}</p>}</div>}
+      {editable && <div className="detail-bottom">{confirm ? <div className="delete-confirm" role="group" aria-label={`Remove ${project.title} from your universe?`}><span>Remove from your universe?</span><button className="danger-button" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove'}</button><button className="text-button" ref={cancelRemoval} disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div> : <><span>PART OF THE TURBO UNIVERSE</span><button className="text-button" ref={removeTrigger} onClick={() => setConfirm(true)}><Trash2 size={14} /> Remove project</button></>}{error && <p className="form-error" role="alert">{error}</p>}</div>}
     </div>
   </div></div>;
 }
@@ -172,6 +181,13 @@ export default function App() {
   const [film, setFilm] = useState(false);
   const { selected, unavailableWorld, openWorld: selectWorld, closeWorld: closeDetails } = useWorldLinks(projects, !loading && !error);
   const detailReturnFocus = useRef<HTMLElement | null>(null);
+  const removedDetailOpener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const opener = removedDetailOpener.current;
+    removedDetailOpener.current = null;
+    if (opener && !opener.isConnected && (document.activeElement === document.body || document.activeElement === document.documentElement)
+        && !document.querySelector('[aria-modal="true"]')) document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [projects]);
   const openWorld = useCallback((project: Project) => {
     if (!selected) detailReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     selectWorld(project);
@@ -391,7 +407,15 @@ export default function App() {
     const references = manifest.uploadedProjectReferences.length;
     setToast(references ? `Exported ${links} and ${references} upload ${references === 1 ? 'reference' : 'references'}. File and cover contents are not included.` : `Exported ${links}.`);
   };
-  const removeProject = async (id: string) => { const response = await apiFetch(`/api/projects/${id}`, { method: 'DELETE' }); if (!response.ok) throw new Error('Could not remove project. Please try again.'); setProjects(current => current.filter(project => project.id !== id)); await loadProjects(); setToast('Project removed from your universe.'); };
+  const removeProject = async (id: string) => {
+    const opener = detailReturnFocus.current;
+    const response = await apiFetch(`/api/projects/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error('Could not remove project. Please try again.');
+    // A closed dialog may have restored this opener while its deletion was pending.
+    if (opener && document.activeElement === opener) removedDetailOpener.current = opener;
+    setProjects(current => current.filter(project => project.id !== id));
+    await loadProjects(); setToast('Project removed from your universe.');
+  };
   const toggleSaved = (project: Project) => {
     const focus = captureCollectionFocus('saved');
     void toggleSavedWorld(project.id).then(({ saved, persisted, full }) => {

@@ -31,7 +31,8 @@
     "test:collection-focus": "node scripts/smoke-collection-focus.mjs",
     "test:focus-recovery": "node scripts/smoke-focus-recovery.mjs",
     "test:link-checks": "node scripts/smoke-link-checks.mjs",
-    "test:ai-recovery": "node scripts/smoke-local-ai-recovery.mjs"
+    "test:ai-recovery": "node scripts/smoke-local-ai-recovery.mjs",
+    "test:delete-focus": "node scripts/smoke-project-delete-focus.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
