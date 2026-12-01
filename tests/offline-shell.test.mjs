@@ -107,3 +107,89 @@ test('a navigation warms the complete new shell without delaying the live page',
     assert.equal(await (await f.navigation().reply).text(), newHtml);
   } finally { hold.resolve(); }
 });
+
+async function overlappingFixture({ holdOlder = 'asset', failNewer = false } = {}) {
+  const held = deferred(), entered = deferred(), newerAssetsReady = deferred();
+  const handlers = {}, entries = new Map(), publications = [], writeRequests = [];
+  let version = 'A';
+  const page = release => new Response(`<html data-release="${release}"><script src="/assets/${release}.js"></script></html>`, { headers: { 'Content-Type': 'text/html', 'X-Fixture-Release': release } });
+  const fetch = async request => {
+    const pathname = key(request), release = version;
+    if (pathname === '/') return page(release);
+    if (pathname === '/offline-assets.json') return Response.json({ assets: [`/assets/${release}.js`, `/assets/${release}-lazy.js`] }, { headers: { 'X-Fixture-Release': release } });
+    if (pathname === '/assets/B-lazy.js' && holdOlder === 'asset') { entered.resolve(); await held.promise; }
+    if (pathname === '/assets/C-lazy.js' && failNewer) throw new Error('Newer asset failed');
+    return new Response('asset ' + pathname);
+  };
+  const cache = {
+    match: async request => entries.get(key(request))?.clone(),
+    put: async (request, response) => {
+      const pathname = key(request), release = response.headers.get('X-Fixture-Release');
+      writeRequests.push({ pathname, release });
+      if (release === 'B' && pathname === holdOlder) { entered.resolve(); await held.promise; }
+      entries.set(pathname, response.clone());
+      if (pathname === '/') publications.push(release);
+    },
+    addAll: async requests => {
+      const batch = await Promise.all(requests.map(async request => [key(request), await fetch(request)]));
+      for (const [pathname, response] of batch) entries.set(pathname, response.clone());
+      if (requests.includes('/assets/C-lazy.js')) newerAssetsReady.resolve();
+    },
+  };
+  const context = vm.createContext({ self: { location: { origin }, addEventListener: (name, handler) => { handlers[name] = handler; }, skipWaiting: async () => {} }, caches: { open: async () => cache }, fetch, Response, URL });
+  vm.runInContext(source, context);
+  let installed;
+  handlers.install({ waitUntil: promise => { installed = promise; } });
+  await installed;
+  assert.deepEqual(publications, ['A'], 'Every ordering case begins with a completed installation');
+  publications.length = 0; writeRequests.length = 0;
+  return {
+    publications, writeRequests, entered: entered.promise, newerAssetsReady: newerAssetsReady.promise,
+    release: () => held.resolve(),
+    cached: async () => (await cache.match('/')).text(),
+    navigation(release) {
+      version = release;
+      let reply; const lifetimes = [];
+      handlers.fetch({ request: { url: origin + '/', method: 'GET', mode: 'navigate' }, respondWith: promise => { reply = promise; }, waitUntil: promise => lifetimes.push(promise) });
+      return { reply, settled: () => Promise.all(lifetimes) };
+    },
+  };
+}
+
+test('an older overlapping asset snapshot cannot roll back a newer complete page', async () => {
+  const f = await overlappingFixture();
+  try {
+    const older = f.navigation('B'); await older.reply; await f.entered;
+    const newer = f.navigation('C'); await newer.reply; await newer.settled();
+    f.release(); await older.settled();
+    assert.deepEqual(f.publications, ['C']);
+    assert.match(await f.cached(), /data-release="C"/);
+  } finally { f.release(); }
+});
+
+for (const holdOlder of ['/offline-assets.json', '/']) {
+  test(`an older pending ${holdOlder} write cannot settle after newer snapshot publication`, async () => {
+    const f = await overlappingFixture({ holdOlder });
+    try {
+      const older = f.navigation('B'); await older.reply; await f.entered;
+      const newer = f.navigation('C'); await newer.reply; await f.newerAssetsReady;
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(f.writeRequests.some(request => request.release === 'C'), false, 'New publication waits for the older in-flight storage write');
+      f.release(); await Promise.all([older.settled(), newer.settled()]);
+      assert.equal(f.publications.at(-1), 'C');
+      assert.match(await f.cached(), /data-release="C"/);
+    } finally { f.release(); }
+  });
+}
+
+test('a failed newer overlapping snapshot leaves a complete page and permits the older valid one', async () => {
+  const f = await overlappingFixture({ failNewer: true });
+  try {
+    const older = f.navigation('B'); await older.reply; await f.entered;
+    const newer = f.navigation('C'); await newer.reply; await newer.settled();
+    assert.match(await f.cached(), /data-release="A"/);
+    f.release(); await older.settled();
+    assert.deepEqual(f.publications, ['B']);
+    assert.match(await f.cached(), /data-release="B"/);
+  } finally { f.release(); }
+});

@@ -5,6 +5,9 @@ const PROJECT_CACHE = `turbo-universe-projects-${VERSION}`;
 let projectRequestSequence = 0;
 let newestSuccessfulProjectRequest = 0;
 let projectCacheWrites = Promise.resolve();
+let shellRequestSequence = 0;
+let newestCompleteShellRequest = 0;
+let shellSnapshotWrites = Promise.resolve();
 const SHELL_FILES = [
   '/', '/release.json', '/offline-assets.json', '/manifest.webmanifest', '/favicon.svg', '/icon.svg', '/icon-192.png', '/icon-512.png',
   '/images/cinematic-horizon.webp', '/images/cinematic-nebula.webp',
@@ -38,10 +41,11 @@ async function usableProjectSnapshot(response) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
+    const sequence = ++shellRequestSequence;
     const cache = await caches.open(SHELL_CACHE);
     // A failed install must leave the previous page and its asset graph usable.
     await cache.addAll(SHELL_FILES.filter(file => !['/', '/offline-assets.json'].includes(file)));
-    await cacheShellSnapshot(await fetch('/', { cache: 'reload' }));
+    await cacheShellSnapshot(await fetch('/', { cache: 'reload' }), sequence);
     await self.skipWaiting();
   })());
 });
@@ -76,7 +80,7 @@ async function cacheResponse(cacheName, request, response) {
   return response;
 }
 
-async function cacheShellSnapshot(response) {
+async function cacheShellSnapshot(response, sequence) {
   if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('The app shell could not load.');
   const html = await response.clone().text();
   const assets = [...new Set([...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)].map(match => match[1]))];
@@ -93,8 +97,15 @@ async function cacheShellSnapshot(response) {
   if (missing.length) await cache.addAll(missing);
   // Keep existing hashed assets for open tabs; publish the new page only after
   // all of its entry and deferred screens are available for an offline launch.
-  await cache.put('/offline-assets.json', manifestResponse);
-  await cache.put('/', response);
+  newestCompleteShellRequest = Math.max(newestCompleteShellRequest, sequence);
+  const pending = shellSnapshotWrites.then(async () => {
+    if (sequence < newestCompleteShellRequest) return;
+    await cache.put('/offline-assets.json', manifestResponse);
+    if (sequence < newestCompleteShellRequest) return;
+    await cache.put('/', response);
+  });
+  shellSnapshotWrites = pending.catch(() => {});
+  await pending;
 }
 
 // Cross-tab fetches can finish out of order. Serialize cache writes and keep
@@ -154,12 +165,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
 
   if (request.mode === 'navigate') {
+    const sequence = ++shellRequestSequence;
     let snapshot = Promise.resolve();
     const reply = (async () => {
       try {
         const response = await fetch(request);
         if (response.ok && response.headers.get('content-type')?.includes('text/html')) {
-          snapshot = cacheShellSnapshot(response.clone()).catch(() => {});
+          snapshot = cacheShellSnapshot(response.clone(), sequence).catch(() => {});
         }
         return response;
       } catch {
