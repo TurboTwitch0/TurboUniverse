@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Compass, MoveHorizontal, Star } from 'lucide-react';
-import { getWorldPresentation, POPULAR_WORLDS } from '../popularWorlds';
+import { findPopularWorld, getWorldPresentation, POPULAR_WORLDS } from '../popularWorlds';
 import WorldImage from './WorldImage';
 import './world-stage.css';
 
@@ -19,8 +19,8 @@ export default function WorldStage<T extends World>({ projects, savedIds, mode, 
   const lightFrame = useRef<number | undefined>(undefined);
   useEffect(() => () => { if (lightFrame.current !== undefined) cancelAnimationFrame(lightFrame.current); }, []);
   const featured = POPULAR_WORLDS.flatMap(item => {
-    const world = projects.find(project => !project.status && getWorldPresentation(project)?.id === item.id);
-    return world ? [world] : [];
+    const world = findPopularWorld(projects, item.id);
+    return world && !world.status ? [world] : [];
   });
   const extras = projects.filter(world => !world.status && /^(TurboBrowser|EVOVO)$/i.test(world.title));
   const worlds = [...featured, ...extras].filter((world, position, list) => list.findIndex(item => item.id === world.id) === position).slice(0, 7);

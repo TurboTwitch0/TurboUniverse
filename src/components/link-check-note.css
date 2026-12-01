@@ -1,0 +1,7 @@
+.link-check-note { display:flex; align-items:flex-start; gap:9px; border:1px solid var(--theme-line); border-radius:10px; padding:12px; margin:14px 0; background:var(--theme-panel-raised); color:var(--theme-text); }
+.link-check-note > svg { flex-shrink:0; margin-top:1px; color:var(--accent); }
+.link-check-note strong { display:block; font-size:12px; font-weight:500; line-height:1.5; }
+.link-check-note p { margin:5px 0 0; font-size:12px; line-height:1.7; color:var(--theme-muted); }
+.link-check-note small { display:block; margin-top:3px; font-size:10px; line-height:1.5; color:var(--theme-muted); }
+.link-check-note.is-compact { padding:10px; margin:12px 0; }
+.link-check-note.is-compact strong { font-size:11px; }

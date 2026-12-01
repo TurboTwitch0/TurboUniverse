@@ -16,12 +16,15 @@ const temporary = await mkdtemp(path.join(tmpdir(), 'turbo-project-dialog-'));
 const vite = await createServer({ root, configFile: false, cacheDir: path.join(temporary, 'vite'), plugins: [react()], server: { middlewareMode: true, hmr: false } });
 const firstKey = randomUUID(), nextKey = randomUUID();
 const seed = () => ({ id: 'deletion-fixture', title: 'Deletion fixture', type: 'website', url: 'https://example.com/deletion', description: '', category: 'Tools', year: 2026, featured: false, createdAt: '2026-11-21T00:00:00.000Z' });
+const uploadedSeed = () => ({ ...seed(), id: 'uploaded-fixture', title: 'Uploaded app fixture', type: 'app', url: '', description: 'Keep this uploaded project and its cover.', fileUrl: '/uploads/11111111-1111-1111-1111-111111111111.zip', fileName: 'Original app.zip', coverUrl: '/uploads/22222222-2222-2222-2222-222222222222.png' });
+const attachedSeed = () => ({ ...seed(), id: 'attached-fixture', title: 'Linked attachment fixture', url: 'https://example.com/attached', description: 'A linked project with original files.', fileUrl: '/uploads/33333333-3333-3333-3333-333333333333.zip', fileName: 'Linked source.zip', coverUrl: '/uploads/44444444-4444-4444-4444-444444444444.webp' });
 let rows = [];
+let assetWrites = 0, assetDeletes = 0;
 const store = {
   list: async () => rows,
   add: async project => { rows.push(project); },
   remove: async id => { const project = rows.find(item => item.id === id); rows = rows.filter(item => item.id !== id); return project; },
-  uploadAsset: async () => {}, deleteAsset: async () => {},
+  uploadAsset: async () => { assetWrites += 1; }, deleteAsset: async () => { assetDeletes += 1; },
 };
 const makeApi = key => createVercelApp({ blobToken: 'isolated-project-dialog-fixture', adminKey: key, store });
 let api = makeApi(firstKey);
@@ -47,6 +50,7 @@ async function frameSettled(page) {
 }
 async function runCase(name, check) {
   rows = [seed()]; api = makeApi(firstKey);
+  assetWrites = 0; assetDeletes = 0;
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const errors = [];
   try {
@@ -63,6 +67,29 @@ async function runCase(name, check) {
   } finally { await context.close(); }
 }
 
+async function exportCollection(page) {
+  await page.getByRole('button', { name: /^My collection/ }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export project list', exact: true }).click(),
+  ]);
+  assert.equal(download.suggestedFilename(), 'turbo-universe-projects.json');
+  assert.equal(await download.failure(), null);
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  const buffer = Buffer.concat(chunks);
+  const manifest = JSON.parse(buffer.toString('utf8'));
+  assert.equal(manifest.includesFiles, false);
+  assert.equal(manifest.sourceOrigin, origin);
+  assert.ok(Number.isFinite(Date.parse(manifest.exportedAt)));
+  return { manifest, buffer };
+}
+
+async function openImport(page) {
+  await page.getByRole('button', { name: 'Add project', exact: true }).click();
+  await page.getByRole('button', { name: 'Bulk import', exact: true }).click();
+}
+
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
   await runCase('ordinary add saves, refreshes the collection, and closes its own form', async page => {
@@ -74,6 +101,71 @@ try {
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'View Ordinary added world', exact: true }).waitFor();
     assert.equal(rows.filter(project => project.title === 'Ordinary added world').length, 1);
+  });
+
+  await runCase('a mixed downloaded export imports links while retaining original file and cover references', async page => {
+    rows = [seed(), uploadedSeed(), attachedSeed()];
+    const originals = structuredClone(rows);
+    await login(page, firstKey, true);
+    const { manifest, buffer } = await exportCollection(page);
+    assert.equal(manifest.projects.length, 2);
+    assert.ok(manifest.projects.every(project => project.url && !project.fileUrl && !project.coverUrl));
+    assert.deepEqual(manifest.uploadedProjectReferences.map(project => ({ id: project.id, url: project.url, fileUrl: project.fileUrl, fileName: project.fileName, coverUrl: project.coverUrl })), originals.slice(1).map(project => ({ id: project.id, url: project.url, fileUrl: project.fileUrl, fileName: project.fileName, coverUrl: project.coverUrl })));
+    assert.match(await page.locator('.toast').innerText(), /Exported 2 project links and 2 upload references/);
+    assert.match(await page.locator('.toast').innerText(), /File and cover contents are not included/);
+    let posts = 0;
+    page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects') posts += 1; });
+    await openImport(page);
+    await page.getByLabel('Import project list', { exact: true }).setInputFiles({ name: 'turbo-universe-projects.json', mimeType: 'application/json', buffer });
+    await page.waitForFunction(expected => document.querySelector('.bulk-textarea')?.value === expected, buffer.toString('utf8'));
+    await page.getByRole('button', { name: 'Import projects', exact: true }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    assert.equal(posts, 2, 'Only the two importable link rows are posted');
+    assert.equal(rows.length, originals.length + 2);
+    assert.deepEqual(rows.slice(0, originals.length), originals, 'Existing records and upload references remain unchanged');
+    assert.ok(rows.slice(originals.length).every(project => project.url && !project.fileUrl && !project.coverUrl), 'References never become copied files or fake launch links');
+    assert.equal(rows.filter(project => project.id === 'uploaded-fixture').length, 1);
+    assert.equal(assetWrites, 0); assert.equal(assetDeletes, 0);
+  });
+
+  await runCase('an all-upload downloaded export gives recovery guidance without saving or removing files', async page => {
+    rows = [uploadedSeed()];
+    const originals = structuredClone(rows);
+    await login(page, firstKey, true);
+    const { manifest, buffer } = await exportCollection(page);
+    assert.deepEqual(manifest.projects, []);
+    assert.equal(manifest.uploadedProjectReferences[0].fileName, originals[0].fileName);
+    assert.equal(manifest.uploadedProjectReferences[0].coverUrl, originals[0].coverUrl);
+    let posts = 0;
+    page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects') posts += 1; });
+    await openImport(page);
+    await page.getByLabel('Import project list', { exact: true }).setInputFiles({ name: 'uploaded-references.json', mimeType: 'application/json', buffer });
+    await page.getByRole('alert').filter({ hasText: 'Download original files from project details and add them again; this export only contains references.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Import projects', exact: true }).isDisabled(), true);
+    assert.equal(posts, 0);
+    assert.deepEqual(rows, originals);
+    assert.equal(assetWrites, 0); assert.equal(assetDeletes, 0);
+    await page.getByRole('button', { name: 'Close add project dialog', exact: true }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  });
+
+  await runCase('an older mixed export with an empty URL fails complete preflight before saving any rows', async page => {
+    rows = [seed(), uploadedSeed()];
+    const originals = structuredClone(rows);
+    const oldExport = { projects: rows.map(({ title, type, url, description, category, year, featured }) => ({ title, type, url, description, category, year, featured })) };
+    await login(page, firstKey, true);
+    let posts = 0;
+    page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/projects') posts += 1; });
+    await openImport(page);
+    await page.getByLabel('Or paste project links').fill(JSON.stringify(oldExport));
+    await page.getByRole('button', { name: 'Import projects', exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: 'File-only projects cannot be restored from a project list. Download original files from project details and add them again.' }).waitFor();
+    assert.equal(posts, 0, 'Even the first valid link is not posted before every row passes preflight');
+    assert.deepEqual(rows, originals);
+    assert.equal(assetWrites, 0); assert.equal(assetDeletes, 0);
+    assert.match(await page.getByLabel('Or paste project links').inputValue(), /Uploaded app fixture/);
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
   });
 
   await runCase('a pending file read cannot replace a partial import retry list or progress', async page => {
@@ -171,10 +263,13 @@ try {
     });
   }
   assert.deepEqual(failures, [], 'Project dialog browser regressions');
-  console.log('Project dialog browser checks passed: add, partial retry, deferred file reads, session expiry, and stale import cancellation.');
+  console.log('Project dialog browser checks passed: add, downloaded mixed/all-upload exports, safe import preflight, attachment preservation, partial retry, deferred file reads, session expiry, and stale import cancellation.');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
   await vite.close();
-  await rm(temporary, { recursive: true, force: true });
+  const cleanupPath = path.resolve(temporary);
+  assert.equal(path.dirname(cleanupPath), path.resolve(tmpdir()), 'Only remove this fixture inside the system temporary directory');
+  assert.ok(path.basename(cleanupPath).startsWith('turbo-project-dialog-'), 'Only remove a project-dialog fixture directory');
+  await rm(cleanupPath, { recursive: true, force: true });
 }

@@ -1,12 +1,12 @@
 import { ArrowUpRight } from 'lucide-react';
-import { getWorldPresentation, POPULAR_WORLDS } from '../popularWorlds';
+import { findPopularWorld, POPULAR_WORLDS } from '../popularWorlds';
 import WorldImage from './WorldImage';
 
 type Project = { id: string; title: string; type: 'website' | 'app'; url: string; description: string; coverUrl?: string; status?: 'setup-pending' };
 
 export default function PopularWorlds<T extends Project>({ projects, onSelect, mode = 'space' }: { mode?: 'earth' | 'space'; projects: T[]; onSelect: (project: T) => void }) {
   const worlds = POPULAR_WORLDS.flatMap(world => {
-    const project = projects.find(item => getWorldPresentation(item)?.id === world.id);
+    const project = findPopularWorld(projects, world.id);
     return project ? [{ world, project }] : [];
   });
   if (!worlds.length) return null;

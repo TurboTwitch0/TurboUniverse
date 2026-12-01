@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Download, RotateCcw, Send, ShieldCheck, Sparkles, 
 import { generateLocalReply, getLocalAIState, getLocalPromptError, loadLocalAI, stopLocalReply, subscribeLocalAI, unloadLocalAI, type LocalMessage } from '../lib/localAI';
 import AIReplyTools from './AIReplyTools';
 import { readActivitySessions, saveActivitySessions } from '../lib/aiSessions';
+import { recoverFailedLocalReply } from '../lib/ai-retry';
 import './ai-demo.css';
 
 const activities = [
@@ -128,19 +129,25 @@ export default function LocalAIChat({ initialPrompt = '', embedded = false, erro
     const user: Message = { id: nextId.current++, role: 'user', content: question };
     const answerId = nextId.current++;
     const history = [...messages, user];
+    let streamedReply = '';
     setMessages([...history, { id: answerId, role: 'assistant', content: '' }]);
     setPrompt(''); setError(''); setBusy(true); setStopping(false); setFollowing(true);
     try {
       const reply = await generateLocalReply(history.map(({ role, content }) => ({ role, content })), activity.title, content => {
-        if (attempt.current === current) setMessages(items => items.map(item => item.id === answerId ? { ...item, content } : item));
+        if (attempt.current === current) {
+          streamedReply = content;
+          setMessages(items => items.map(item => item.id === answerId ? { ...item, content } : item));
+        }
       });
       if (attempt.current === current && !reply.trim()) setMessages(items => items.filter(item => item.id !== answerId));
     } catch (cause) {
       if (attempt.current !== current) return;
-      setPrompt(question);
-      setMessages(items => items.filter(item => item.id !== answerId || item.content.trim()));
+      const recovery = recoverFailedLocalReply(history, { id: answerId, role: 'assistant', content: streamedReply }, user.id, question);
+      setPrompt(recovery.prompt);
+      setMessages(recovery.messages);
       unloadLocalAI(); setStatus('idle');
-      setError(cause instanceof Error ? cause.message : 'The model could not finish. Try a shorter prompt.');
+      const failure = cause instanceof Error ? cause.message : 'The model could not finish. Try a shorter prompt.';
+      setError(failure + (recovery.partial ? ' Your partial reply is kept above. Reload the model to ask a follow-up.' : ''));
     } finally {
       if (attempt.current === current) { generating.current = false; setBusy(false); setStopping(false); if (visible.current) setFocusTarget('reply'); }
     }

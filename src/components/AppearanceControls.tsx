@@ -45,7 +45,7 @@ export default function AppearanceControls({ preferences, onChange, season, wint
         <button className={preferences.scheme === 'dark' ? 'active' : ''} aria-pressed={preferences.scheme === 'dark'} onClick={() => onChange({ ...preferences, scheme: 'dark' })}><Moon size={14} /> Dark</button>
       </div>
       <span className="appearance-tagline">Your world. Your perspective.</span>
-      {winterPreferences.display === 'off' && <button className="winter-restore-button" onClick={() => onWinterChange({ ...winterPreferences, display: 'on' })}><Snowflake size={14} aria-hidden="true" />Show Christmas</button>}
+      {winterPreferences.display === 'off' && <button className="winter-restore-button" onClick={() => { trigger.current?.focus(); onWinterChange({ ...winterPreferences, display: 'on' }); }}><Snowflake size={14} aria-hidden="true" />Show Christmas</button>}
       <button className="season-trigger" ref={trigger} aria-label="Appearance options" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(true)}><SeasonIcon size={14} /><span>{winterActive ? 'Christmas' : SEASON_LABELS[season]}<span className="season-auto"> / {winterActive && winterPreferences.display === 'on' ? 'ON' : preferences.season === 'auto' ? 'AUTO' : 'PREVIEW'}</span></span><ChevronDown size={12} /></button>
     </section>
     {open && <div className="dialog-backdrop appearance-backdrop" onClick={event => { if (event.currentTarget === event.target) setOpen(false); }}>

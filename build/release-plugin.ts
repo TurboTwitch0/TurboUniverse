@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'Find your worlds faster',
-        description: 'Collection shortcuts take you straight to your filters, and Foundry now asks before discarding unfinished notes.',
+        title: 'Smoother exploring, clearer links',
+        description: 'Keep your place during retries, see which links need sign-in, and recover local AI questions without duplicates.',
       }, null, 2) + '\n';
     },
     configureServer(server) {

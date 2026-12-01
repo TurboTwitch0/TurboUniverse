@@ -44,6 +44,10 @@ function parseImport(text: string): ImportProject[] {
     }
     const candidate = Array.isArray(value) ? value : value && typeof value === 'object' && 'projects' in value ? value.projects : undefined;
     if (!Array.isArray(candidate)) throw new Error('Use a JSON array of projects, or an object containing a projects array.');
+    if (!candidate.length && value && typeof value === 'object' && 'uploadedProjectReferences' in value
+        && Array.isArray(value.uploadedProjectReferences) && value.uploadedProjectReferences.length) {
+      throw new Error('Download original files from project details and add them again; this export only contains references.');
+    }
     rows = candidate;
   } else {
     rows = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((url) => {
@@ -60,7 +64,9 @@ function parseImport(text: string): ImportProject[] {
     if (typeof item.title !== 'string' || !item.title.trim() || item.title.trim().length > 100) {
       throw new Error(`Project ${index + 1} needs a title of 1–100 characters.`);
     }
-    if (typeof item.url !== 'string' || !item.url.trim()) throw new Error(`“${item.title}” needs a website address.`);
+    if (typeof item.url !== 'string' || !item.url.trim()) {
+      throw new Error(`“${item.title}” needs a website address. File-only projects cannot be restored from a project list. Download original files from project details and add them again.`);
+    }
     const description = item.description === undefined ? '' : item.description;
     if (typeof description !== 'string' || description.length > 1000) throw new Error(`“${item.title}” needs a description under 1,000 characters.`);
     if (item.type !== undefined && item.type !== 'website' && item.type !== 'app') throw new Error(`“${item.title}” has an invalid type. Choose website or app.`);
@@ -318,7 +324,7 @@ export default function ProjectDialog({ onClose, onCreated, maxUploadBytes }: Pr
             <fieldset disabled={busy} className="form-grid">
               <label className="upload-zone upload-field"><FileJson size={25} /><span>Choose a project list</span><span className="field-hint">JSON · up to 100 projects per import</span><input type="file" accept=".json,application/json" aria-label="Import project list" onChange={(event) => void readImportFile(event.target.files?.[0])} /></label>
               <label className="field">Or paste project links <textarea className="bulk-textarea" rows={8} value={bulkText} onChange={(event) => { importReadRequest.current += 1; setBulkText(event.target.value); setProgress({ completed: 0, total: 0 }); }} placeholder={'https://my-first-site.com\nhttps://my-favorite-app.com\n\nOne link per line, or paste a JSON project list.'} spellCheck={false} /></label>
-              <span className="field-hint">Links become website projects. Use JSON to include names, descriptions, categories, and app types.</span>
+              <span className="field-hint">Links become website projects. Use JSON to include names, descriptions, categories, and app types. Uploaded files and covers must be added separately.</span>
               <button className="text-button" type="button" onClick={downloadExample}>Download an example JSON file <ArrowUpRight size={14} /></button>
             </fieldset>
             {progress.total > 0 && <p className="import-progress" role="status" aria-live="polite">{busy ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} {progress.completed} of {progress.total} projects saved</p>}

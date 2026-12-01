@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Bookmark, Compass, Globe2, Layers3, Search, ShieldCheck, Sparkles, Star } from 'lucide-react';
-import { getWorldPresentation, POPULAR_WORLDS } from '../popularWorlds';
+import { useRef } from 'react';
+import { findPopularWorld, POPULAR_WORLDS } from '../popularWorlds';
 
 type World = { id: string; title: string; category: string; featured: boolean; type: 'website' | 'app'; status?: 'setup-pending' };
 type BrowseOptions = { filter?: 'all' | 'website' | 'app' | 'saved'; category?: string };
@@ -8,9 +9,11 @@ export default function UniverseShowcase<T extends World>({ projects, savedIds, 
   projects: T[]; savedIds: string[]; loading: boolean; error: string;
   onSelect: (world: T) => void; onToggleSaved: (world: T) => void; onBrowse: (options: BrowseOptions) => void; onAI: (prompt: string) => void; onRetry: () => void;
 }) {
+  const browse = useRef<HTMLButtonElement>(null);
+  const retry = () => { browse.current?.focus(); onRetry(); };
   const popular = POPULAR_WORLDS.flatMap(presentation => {
-    const world = projects.find(item => !item.status && getWorldPresentation(item)?.id === presentation.id);
-    return world ? [world] : [];
+    const world = findPopularWorld(projects, presentation.id);
+    return world && !world.status ? [world] : [];
   }).slice(0, 3);
   const preview = popular.length ? popular : projects.filter(world => world.featured && !world.status).slice(0, 3);
   const worlds = preview.length ? preview : projects.slice(0, 3);
@@ -25,12 +28,12 @@ export default function UniverseShowcase<T extends World>({ projects, savedIds, 
           <div className="showcase-panel-heading"><div><span className="showcase-label">A PLACE FOR EVERY POSSIBILITY</span><h3>A whole universe.<br />Beautifully organized.</h3></div><span className="showcase-feature-icon"><Layers3 size={26} strokeWidth={1.4} /></span></div>
           <div className="showcase-shortcuts" role="group" aria-label="Quick collection views"><button onClick={() => onBrowse({})}><Globe2 size={13} />All worlds</button><button onClick={() => onBrowse({ filter: 'app' })}>Apps<ArrowUpRight size={12} /></button><button onClick={() => onBrowse({ filter: 'saved' })}><Bookmark size={13} />Saved<span>{savedCount}</span></button></div>
           <div className="showcase-world-list">
-            {loading ? <div className="showcase-loading" role="status" aria-label="Loading featured worlds"><i /><i /><i /></div> : error ? <div className="showcase-unavailable"><p>The collection couldn’t load.</p><button onClick={onRetry}>Try again<ArrowRight size={14} /></button></div> : worlds.length ? worlds.map((world, index) => <article className="showcase-world-row" key={world.id}>
+            {loading ? <div className="showcase-loading" role="status" aria-label="Loading featured worlds"><i /><i /><i /></div> : error ? <div className="showcase-unavailable"><p>The collection couldn’t load.</p><button onClick={retry}>Try again<ArrowRight size={14} /></button></div> : worlds.length ? worlds.map((world, index) => <article className="showcase-world-row" key={world.id}>
               <button className="showcase-world-preview" onClick={() => onSelect(world)} aria-label={`Preview ${world.title}`}><span className={`showcase-world-monogram monogram-${index}`} aria-hidden="true">{world.title.replace(/^Turbo\s*/i, '').slice(0, 1) || 'T'}</span><span><strong>{world.title}</strong><small>{world.status === 'setup-pending' ? 'Setup pending' : world.category}</small></span><ArrowUpRight size={16} /></button>
               <button className="showcase-world-save" aria-label={`${savedIds.includes(world.id) ? 'Unsave' : 'Save'} ${world.title} from showcase`} aria-pressed={savedIds.includes(world.id)} onClick={() => onToggleSaved(world)}><Star size={16} fill={savedIds.includes(world.id) ? 'currentColor' : 'none'} /></button>
-            </article>) : <div className="showcase-unavailable"><p>Your first world is still on its way.</p><button onClick={onRetry}>Check for worlds<ArrowRight size={14} /></button></div>}
+            </article>) : <div className="showcase-unavailable"><p>Your first world is still on its way.</p><button onClick={retry}>Check for worlds<ArrowRight size={14} /></button></div>}
           </div>
-          <button className="showcase-browse" onClick={() => onBrowse({})}>Explore the collection<ArrowRight size={17} /></button>
+          <button ref={browse} className="showcase-browse" onClick={() => onBrowse({})}>Explore the collection<ArrowRight size={17} /></button>
         </div>
       </div>
       <div className="showcase-ai">

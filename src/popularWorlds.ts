@@ -4,7 +4,6 @@ export const POPULAR_WORLDS = [
   {
     id: 'dd0c0246-c635-4a90-bfcc-a3d27ed7115e',
     displayTitle: 'TurboChat',
-    aliases: ['turbochat'],
     url: 'https://turbo-chat-five.vercel.app/',
     label: 'CONNECTION',
     tagline: 'A universe of conversation.',
@@ -14,7 +13,6 @@ export const POPULAR_WORLDS = [
   {
     id: 'fe5f7450-28d3-4134-9f9d-95fd491ddba4',
     displayTitle: 'TurboGames',
-    aliases: ['turbogames'],
     url: 'https://turbogames.vercel.app/',
     label: 'PLAY',
     tagline: 'Your next escape starts here.',
@@ -24,7 +22,6 @@ export const POPULAR_WORLDS = [
   {
     id: 'bb707a02-edd1-43c7-9e6e-e65e38e53af4',
     displayTitle: 'TurboStocks',
-    aliases: ['turbostocks'],
     url: 'https://turbostocks.vercel.app/',
     label: 'PERSPECTIVE',
     tagline: 'A wider view of the market.',
@@ -34,7 +31,6 @@ export const POPULAR_WORLDS = [
   {
     id: '082fc48b-9cd7-4ae9-ba7a-18bf1ec83dd7',
     displayTitle: 'Orbit Study',
-    aliases: ['orbitstudy', 'studyorbit', 'turbostudy'],
     url: 'https://studyorbitv1.vercel.app/',
     label: 'DISCOVERY',
     tagline: 'Find your focus among the stars.',
@@ -43,11 +39,17 @@ export const POPULAR_WORLDS = [
   },
 ] as const;
 
-function normalizeTitle(title: string) { return title.toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function normalizeUrl(url: string | undefined) { return url?.replace(/\/$/, ''); }
 
 export function getWorldPresentation(project: WorldIdentity) {
-  return POPULAR_WORLDS.find(world => world.id === project.id
-    || world.aliases.some(alias => alias === normalizeTitle(project.title))
-    || normalizeUrl(world.url) === normalizeUrl(project.url));
+  // A familiar title does not establish the identity of an imported project.
+  return POPULAR_WORLDS.find(world => world.id === project.id)
+    ?? POPULAR_WORLDS.find(world => normalizeUrl(world.url) === normalizeUrl(project.url));
+}
+
+/** Keep the curated record authoritative when an owner also imports its URL. */
+export function findPopularWorld<T extends WorldIdentity>(projects: readonly T[], worldId: string): T | undefined {
+  if (!POPULAR_WORLDS.some(world => world.id === worldId)) return undefined;
+  return projects.find(project => project.id === worldId)
+    ?? projects.find(project => getWorldPresentation(project)?.id === worldId);
 }

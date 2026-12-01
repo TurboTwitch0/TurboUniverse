@@ -17,6 +17,8 @@ import { getCatalogDescription } from './catalogCopy';
 import { discoverProjects, type DiscoverySort } from './discovery';
 import { useWorldLinks } from './useWorldLinks';
 import CopyWorldLink from './components/CopyWorldLink';
+import LinkCheckNote from './components/LinkCheckNote';
+import { getLinkCheck } from './linkChecks';
 import SectionBoundary from './components/SectionBoundary';
 import RecentWorlds from './components/RecentWorlds';
 import PersonalLaunchpad from './components/PersonalLaunchpad';
@@ -30,6 +32,7 @@ import RelatedWorlds from './components/RelatedWorlds';
 import WorldImage from './components/WorldImage';
 import { useDiscoveryState } from './useDiscoveryState';
 import { isProjectCollection, type Project } from './projectCollection';
+import { createProjectExport } from './projectExport';
 
 const AIStudio = lazy(() => import('./components/AIStudio'));
 const ChromebookAI = lazy(() => import('./components/ChromebookAI'));
@@ -136,7 +139,8 @@ function ProjectDetails({ project, onClose, onDelete, editable, saved, onToggleS
     <button className="icon-button detail-close" aria-label="Close project" onClick={onClose}><X /></button>
     <ProjectArt project={project} mode={mode} large />
     <div className="detail-content"><div className="project-tags"><span className="project-tag">{project.type}</span><span>{project.category}</span></div><h2 id="project-detail-title">{project.title}</h2><p>{project.description || 'A new world in the Turbo universe. Open it and explore.'}</p>
-      <div className="detail-actions">{project.url && <a className="primary-button" href={project.url} target="_blank" rel="noopener noreferrer">{project.status === 'setup-pending' ? 'View project on GitHub' : `Explore ${project.type === 'app' ? 'app' : 'website'}`}<ArrowUpRight size={18} /></a>}{project.fileUrl && <a className="secondary-button" href={project.fileUrl} download={project.fileName}><Download size={18} />Download project</a>}<button className="secondary-button" onClick={onToggleSaved} aria-pressed={saved}><Star size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'World saved' : 'Save this world'}</button></div>
+      <LinkCheckNote url={project.url} />
+      <div className="detail-actions">{project.url && <a className="primary-button" href={project.url} target="_blank" rel="noopener noreferrer">{project.status === 'setup-pending' ? 'View project on GitHub' : getLinkCheck(project.url)?.action ?? `Explore ${project.type === 'app' ? 'app' : 'website'}`}<ArrowUpRight size={18} /></a>}{project.fileUrl && <a className="secondary-button" href={project.fileUrl} download={project.fileName}><Download size={18} />Download project</a>}<button className="secondary-button" onClick={onToggleSaved} aria-pressed={saved}><Star size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'World saved' : 'Save this world'}</button></div>
       <CopyWorldLink worldId={project.id} />
       <RelatedWorlds currentId={project.id} projects={projects} onSelect={onSelect} />
       {editable && <div className="detail-bottom">{confirm ? <div className="delete-confirm"><span>Remove from your universe?</span><button className="danger-button" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove'}</button><button className="text-button" disabled={busy} onClick={() => setConfirm(false)}>Cancel</button></div> : <><span>PART OF THE TURBO UNIVERSE</span><button className="text-button" onClick={() => setConfirm(true)}><Trash2 size={14} /> Remove project</button></>}{error && <p className="form-error" role="alert">{error}</p>}</div>}
@@ -200,10 +204,11 @@ export default function App() {
       : control === 'sort' ? sortRef.current
       : control === 'all-worlds' ? filtersRef.current?.querySelector<HTMLButtonElement>('button')
       : filtersRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if (!target) return;
+    if (!target) return false;
     target.focus({ preventScroll: true });
     // Keep the focused control clear of the sticky header, including on phones.
     target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    return true;
   }, []);
   useLayoutEffect(() => {
     if (!collectionDestination) return;
@@ -369,10 +374,22 @@ export default function App() {
     openCollectionControls(category === 'all' ? 'active-filter' : 'category');
   };
   const retryProjects = () => { setError(''); setLoading(true); void loadProjects(); };
+  const retryCollection = () => {
+    if (!focusDiscoveryControl('all-worlds')) document.getElementById('main-content')?.focus({ preventScroll: true });
+    retryProjects();
+  };
+  const retryRefresh = () => {
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+    retryProjects();
+  };
   const explore = () => openCollectionControls('active-filter');
   const exportProjects = () => {
-    const blob = new Blob([JSON.stringify({ projects: projects.map(({ title, type, url, description, category, year, featured, status }) => ({ title, type, url, description, category, year, featured, status })) }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'turbo-universe-projects.json'; link.click(); URL.revokeObjectURL(url); setToast('Project list exported. Uploaded files are backed up separately.');
+    const manifest = createProjectExport(projects, { sourceOrigin: window.location.origin, exportedAt: new Date().toISOString() });
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'turbo-universe-projects.json'; link.click(); URL.revokeObjectURL(url);
+    const links = `${manifest.projects.length} project ${manifest.projects.length === 1 ? 'link' : 'links'}`;
+    const references = manifest.uploadedProjectReferences.length;
+    setToast(references ? `Exported ${links} and ${references} upload ${references === 1 ? 'reference' : 'references'}. File and cover contents are not included.` : `Exported ${links}.`);
   };
   const removeProject = async (id: string) => { const response = await apiFetch(`/api/projects/${id}`, { method: 'DELETE' }); if (!response.ok) throw new Error('Could not remove project. Please try again.'); setProjects(current => current.filter(project => project.id !== id)); await loadProjects(); setToast('Project removed from your universe.'); };
   const toggleSaved = (project: Project) => {
@@ -419,7 +436,7 @@ export default function App() {
 
     {offline && <div className="offline-banner" role="status"><WifiOff size={15} /> You’re offline. Browse your cached collection. Website links need an internet connection.</div>}
 
-    {error && projects.length > 0 && <div className="world-link-notice" role="alert"><p>Couldn’t refresh the collection. Showing your last loaded worlds.</p><button className="text-button" onClick={retryProjects}>Retry refresh<ArrowRight size={15} /></button></div>}
+    {error && projects.length > 0 && <div className="world-link-notice" role="alert"><p>Couldn’t refresh the collection. Showing your last loaded worlds.</p><button className="text-button" onClick={retryRefresh}>Retry refresh<ArrowRight size={15} /></button></div>}
 
     {unavailableWorld && <div className="world-link-notice" role="status"><p>This world isn’t in the current collection.</p><button className="text-button" onClick={() => browseWorlds({})}>Browse worlds<ArrowRight size={15} /></button><button className="icon-button" aria-label="Dismiss unavailable world" onClick={closeDetails}><X size={17} /></button></div>}
 
@@ -452,9 +469,9 @@ export default function App() {
           {!!search.trim() && <button onClick={() => { focusDiscoveryControl('search'); setSearch(''); }} aria-label="Remove search filter" title={search.trim()}><span>Search: {search.trim()}</span><X size={12} /></button>}
           {sort !== 'original' && <button onClick={() => { focusDiscoveryControl('sort'); setSort('original'); }} aria-label="Reset sort order"><span>{sort === 'az' ? 'Name, A–Z' : sort === 'newest' ? 'Newest first' : 'Featured first'}</span><X size={12} /></button>}
         </div>}
-        {error && !projects.length ? <div className="empty-state"><WifiOff size={28} /><h3>We lost the signal.</h3><p role="alert">{error}</p><button className="secondary-button" onClick={retryProjects}>Try again</button></div> : loading && !projects.length ? <div className="project-grid" aria-busy="true" aria-label="Loading projects"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : <div className="project-grid" aria-busy={loading || undefined}>
-          {filtered.map((project, index) => <article className="project-card" key={project.id}><button className="project-image-button" onClick={() => openWorld(project)} aria-label={`View ${project.title}`}><ProjectArt project={project} mode={preferences.mode} /><span className="card-index">{String(index + 1).padStart(2, '0')} / TURBO ORIGINAL</span>{project.featured && <span className="featured-badge"><Sparkles size={11} /> FEATURED</span>}<span className="card-open"><ArrowUpRight size={20} /></span></button><button className={`save-project-button ${savedIds.includes(project.id) ? 'saved' : ''}`} aria-label={`${savedIds.includes(project.id) ? 'Unsave' : 'Save'} ${project.title}`} aria-pressed={savedIds.includes(project.id)} onClick={() => toggleSaved(project)}><Star size={15} fill={savedIds.includes(project.id) ? 'currentColor' : 'none'} /></button><div className="project-card-body"><div className="project-tags"><span className="project-tag">{project.type === 'website' ? <Globe2 size={10} /> : <Smartphone size={10} />}{project.type}</span><span>{project.category}</span></div><button className="project-explore-link" onClick={() => openWorld(project)}><span>{project.status === 'setup-pending' ? 'View project details' : `Explore ${project.type === 'app' ? 'app' : 'website'}`}</span><ArrowUpRight size={17} /></button><p>{project.description || 'A new world in the Turbo universe. Open it and explore.'}</p>{project.url && <a className="card-launch" href={project.url} target="_blank" rel="noopener noreferrer" onClick={() => recordRecent(project.id)} aria-label={`${project.status === 'setup-pending' ? 'View source for' : 'Launch'} ${project.title}`}>{project.status === 'setup-pending' ? 'View on GitHub' : 'Open world'}<ArrowUpRight size={14} /></a>}<div className="card-foot"><span className="status-dot" /> {project.status === 'setup-pending' ? 'SETUP PENDING' : 'IN THE UNIVERSE'}<span>TURBO ORIGINAL</span></div></div></article>)}
-          {!projects.length && <div className="empty-state catalog-empty"><Compass size={29} /><h3>{editable ? 'Your universe is waiting.' : 'No worlds have been added yet.'}</h3><p>{editable ? 'Add your first website or app to give this collection a place to begin.' : 'New worlds will appear here as they are added. You can check again any time.'}</p><button className="secondary-button" onClick={editable ? () => setDialog(true) : () => { focusDiscoveryControl('all-worlds'); retryProjects(); }}>{editable ? 'Add your first world' : 'Check for worlds'}<ArrowRight size={16} /></button></div>}
+        {error && !projects.length ? <div className="empty-state"><WifiOff size={28} /><h3>We lost the signal.</h3><p role="alert">{error}</p><button className="secondary-button" onClick={retryCollection}>Try again</button></div> : loading && !projects.length ? <div className="project-grid" aria-busy="true" aria-label="Loading projects"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : <div className="project-grid" aria-busy={loading || undefined}>
+          {filtered.map((project, index) => <article className="project-card" key={project.id}><button className="project-image-button" onClick={() => openWorld(project)} aria-label={`View ${project.title}`}><ProjectArt project={project} mode={preferences.mode} /><span className="card-index">{String(index + 1).padStart(2, '0')} / TURBO ORIGINAL</span>{project.featured && <span className="featured-badge"><Sparkles size={11} /> FEATURED</span>}<span className="card-open"><ArrowUpRight size={20} /></span></button><button className={`save-project-button ${savedIds.includes(project.id) ? 'saved' : ''}`} aria-label={`${savedIds.includes(project.id) ? 'Unsave' : 'Save'} ${project.title}`} aria-pressed={savedIds.includes(project.id)} onClick={() => toggleSaved(project)}><Star size={15} fill={savedIds.includes(project.id) ? 'currentColor' : 'none'} /></button><div className="project-card-body"><div className="project-tags"><span className="project-tag">{project.type === 'website' ? <Globe2 size={10} /> : <Smartphone size={10} />}{project.type}</span><span>{project.category}</span></div><button className="project-explore-link" onClick={() => openWorld(project)}><span>{project.status === 'setup-pending' ? 'View project details' : `Explore ${project.type === 'app' ? 'app' : 'website'}`}</span><ArrowUpRight size={17} /></button><p>{project.description || 'A new world in the Turbo universe. Open it and explore.'}</p><LinkCheckNote url={project.url} compact />{project.url && <a className="card-launch" href={project.url} target="_blank" rel="noopener noreferrer" onClick={() => recordRecent(project.id)} aria-label={`${project.status === 'setup-pending' ? 'View source for' : getLinkCheck(project.url)?.action ?? 'Launch'} ${project.title}`}>{project.status === 'setup-pending' ? 'View on GitHub' : getLinkCheck(project.url)?.action ?? 'Open world'}<ArrowUpRight size={14} /></a>}<div className="card-foot"><span className="status-dot" /> {project.status === 'setup-pending' ? 'SETUP PENDING' : 'IN THE UNIVERSE'}<span>TURBO ORIGINAL</span></div></div></article>)}
+          {!projects.length && <div className="empty-state catalog-empty"><Compass size={29} /><h3>{editable ? 'Your universe is waiting.' : 'No worlds have been added yet.'}</h3><p>{editable ? 'Add your first website or app to give this collection a place to begin.' : 'New worlds will appear here as they are added. You can check again any time.'}</p><button className="secondary-button" onClick={editable ? () => setDialog(true) : retryCollection}>{editable ? 'Add your first world' : 'Check for worlds'}<ArrowRight size={16} /></button></div>}
           {!filtered.length && projects.length > 0 && <div className="empty-state filter-empty"><Compass size={29} /><h3>{filter === 'saved' && !search.trim() && category === 'all' ? 'Keep your favorite worlds close.' : filter === 'app' && !search.trim() && category === 'all' ? 'Your next app belongs here.' : 'No worlds found.'}</h3><p>{filter === 'saved' && !search.trim() && category === 'all' ? 'Tap the star on any project to save it on this device.' : filter === 'app' && !search.trim() && category === 'all' ? (editable ? 'Add an app link or upload a project to expand your universe.' : 'There are more worlds on the way. Explore the rest of the collection.') : 'Try another search or explore a different category.'}</p><button className="secondary-button" onClick={resetDiscoveryAndFocus}>Show all worlds <ArrowRight size={16} /></button></div>}
           {editable && <button className="add-world-card" onClick={() => setDialog(true)} disabled={offline}><span className="add-world-orbit"><Plus size={28} strokeWidth={1.2} /></span><span className="eyebrow">THERE’S ALWAYS ROOM FOR MORE</span><strong>Your next world<br />starts here.</strong><span className="add-world-link">Add a project <ArrowUpRight size={16} /></span><span className="add-world-hint">A website, an app, a new possibility.</span></button>}
         </div>}

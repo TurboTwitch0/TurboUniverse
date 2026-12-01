@@ -28,7 +28,10 @@
     "test:orbital": "node scripts/smoke-orbital-stage.mjs",
     "test:foundry": "node scripts/smoke-interface-foundry.mjs",
     "test:project-dialog": "node scripts/smoke-project-dialog.mjs",
-    "test:collection-focus": "node scripts/smoke-collection-focus.mjs"
+    "test:collection-focus": "node scripts/smoke-collection-focus.mjs",
+    "test:focus-recovery": "node scripts/smoke-focus-recovery.mjs",
+    "test:link-checks": "node scripts/smoke-link-checks.mjs",
+    "test:ai-recovery": "node scripts/smoke-local-ai-recovery.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",
