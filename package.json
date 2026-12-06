@@ -30,6 +30,7 @@
     "test:project-dialog": "node scripts/smoke-project-dialog.mjs",
     "test:collection-focus": "node scripts/smoke-collection-focus.mjs",
     "test:focus-recovery": "node scripts/smoke-focus-recovery.mjs",
+    "test:copy-focus": "node scripts/smoke-copy-focus.mjs",
     "test:link-checks": "node scripts/smoke-link-checks.mjs",
     "test:ai-recovery": "node scripts/smoke-local-ai-recovery.mjs",
     "test:delete-focus": "node scripts/smoke-project-delete-focus.mjs",
