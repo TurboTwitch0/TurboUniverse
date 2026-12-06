@@ -1,7 +1,7 @@
 {
   "name": "Interface Foundry",
   "repository": "https://github.com/TurboTwitch0/INTERFACE-FOUNDRY",
-  "commit": "4017116d6e46fdbe3cf335130e26a1c971f75cfd",
+  "commit": "21667143880007ac189be7038d12df7dada452bd",
   "visibilityAtReview": "public",
   "license": "MIT",
   "copyright": "2026 TurboTwitch0",
@@ -36,11 +36,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "e94d8e90f6f86f13d09bf7c32d8bc5850205660037e536faeb3189394573e555"
+      "sha256": "5878aad409d7b4f6531f9b2ecb51c0f9927402d5ce2ba272714fc74e2cff9f92"
     },
     {
       "path": "assets/app.js",
-      "sha256": "9c44f43625f6876da242bcd18cbfbac26ed73ad6a45d1d04c73d09c295443bdf"
+      "sha256": "653bfeb66d3139cfad355e1335ba16990deb9d5a226436fa8e4e8db4eb886827"
     },
     {
       "path": "assets/fonts/BarlowCondensed-ExtraBold.ttf",
@@ -72,7 +72,7 @@
     },
     {
       "path": "assets/notes-store.js",
-      "sha256": "63b1761c9aca2423c3dfa310f956e1ca04f74bff2ffbe911a7abe805bac2168f"
+      "sha256": "4bf5c950ad12eb5e20cbec83ef4a5fa74076c27c7ace466050171d832db9ca9c"
     },
     {
       "path": "assets/prompt-builder.js",
@@ -220,7 +220,7 @@
     },
     {
       "path": "test/notes-store.test.mjs",
-      "sha256": "7d5e7725568b391e42d536d2fff09d815e5aae3589a3b2f521e3893c8432ec69"
+      "sha256": "9f585d8316bdd415364325b2abf8501c1e073b24036c5ef6dba6840742939372"
     },
     {
       "path": "test/prompt-builder.test.mjs",
@@ -232,7 +232,7 @@
     },
     {
       "path": "test/site-interactions.test.mjs",
-      "sha256": "6d2bb5c7cee5304ab667c49817aaec4651692ec6fa1d64ee8700256ef7646dd1"
+      "sha256": "df5d528cb659672d0a2826c7dae1813021fe912994fe51ddcf66d7ff96b4aab0"
     },
     {
       "path": "vercel.json",

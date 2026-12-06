@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'Smoother exploring, clearer links',
-        description: 'Keep your place during retries, see which links need sign-in, and recover local AI questions without duplicates.',
+        title: 'Clearer worlds, safer sharing',
+        description: 'TurboWeb now appears under its correct name. Copying links or AI replies keeps your place, and temporary Foundry notes warn before you leave.',
       }, null, 2) + '\n';
     },
     configureServer(server) {

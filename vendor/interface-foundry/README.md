@@ -9,11 +9,13 @@ filtering, deleting with undo, and exporting the collection as JSON. Notes stay
 in this browser using local storage when available; the workspace reports when
 changes are temporary. Closing an editor with unsaved changes offers a choice to
 keep editing or discard the draft. Leaving or reloading the document also
-requests the browser's
-unsaved-changes confirmation while the note editor has changed fields. Saving,
-discarding, or restoring the original field values removes that leave guard.
-Resetting the demo requires a second
-confirmation click.
+requests the browser's unsaved-changes confirmation while the note editor has
+changed fields or the collection contains edits that could not be saved in
+browser storage. Saving persistently or reverting to the last acknowledged
+collection removes the collection warning; discarding a draft clears its editor
+warning. Export remains available, but starting a download cannot verify that a
+copy was kept, so temporary edits retain the leave warning. Resetting the demo
+requires a second confirmation click.
 
 If another tab changes the saved collection before this tab writes, its newer
 bytes are preserved and this tab keeps its edits temporarily. Export those edits

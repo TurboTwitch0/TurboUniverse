@@ -7,7 +7,7 @@ import { runInNewContext } from 'node:vm';
 const root = new URL('../', import.meta.url);
 test('Foundry source is pinned to the reviewed public revision with hosting identity excluded', async () => {
   const pinned = JSON.parse(await readFile(new URL('vendor/interface-foundry.upstream.json', root), 'utf8'));
-  assert.equal(pinned.commit, '4017116d6e46fdbe3cf335130e26a1c971f75cfd');
+  assert.equal(pinned.commit, '21667143880007ac189be7038d12df7dada452bd');
   assert.equal(pinned.visibilityAtReview, 'public');
   assert.equal(pinned.license, 'MIT');
   assert.equal(pinned.files.length, 57);

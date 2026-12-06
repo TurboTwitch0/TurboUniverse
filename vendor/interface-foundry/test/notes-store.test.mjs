@@ -8,6 +8,51 @@ function memoryStorage(initial) {
 }
 const valid = overrides => ({ kind: 'note', title: 'A useful observation', body: 'Specific evidence matters.', ...overrides });
 
+test('temporary collection changes are dirty only while they differ from the acknowledged baseline', () => {
+  for (const storage of [undefined, { getItem() { throw new Error('Denied'); } }, memoryStorage('{broken')]) {
+    const store = createNotesStore(storage);
+    assert.equal(store.hasUnsavedChanges, false, 'untouched defaults are not user changes');
+    store.update(DEFAULT_NOTES[0].id, { title: DEFAULT_NOTES[0].title });
+    assert.equal(store.hasUnsavedChanges, false, 'saving unchanged content stays quiet');
+    const created = store.create(valid());
+    assert.equal(store.hasUnsavedChanges, true);
+    store.remove(created.id);
+    assert.equal(store.hasUnsavedChanges, false, 'removing a temporary addition restores the baseline');
+    const removed = store.remove(DEFAULT_NOTES[1].id);
+    assert.equal(store.hasUnsavedChanges, true);
+    store.restore(removed, 1);
+    assert.equal(store.hasUnsavedChanges, false, 'exact Undo restores order and content');
+  }
+});
+
+test('quota recovery acknowledges the complete current collection after a successful save', () => {
+  const storage = memoryStorage();
+  const store = createNotesStore(storage);
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error('Quota'); };
+  store.update(DEFAULT_NOTES[0].id, { body: 'Keep this temporary edit.' });
+  assert.equal(store.hasUnsavedChanges, true);
+  assert.equal(createNotesStore(storage).list()[0].body, DEFAULT_NOTES[0].body);
+  storage.setItem = write;
+  store.update(DEFAULT_NOTES[1].id, { title: 'Storage recovered' });
+  assert.equal(store.hasUnsavedChanges, false);
+  assert.deepEqual(createNotesStore(storage).list(), store.list());
+});
+
+test('a stale-tab collection protects local changes without replacing newer saved bytes', () => {
+  const storage = memoryStorage();
+  const stale = createNotesStore(storage);
+  createNotesStore(storage).create(valid({ title: 'Newer saved collection' }));
+  const peer = storage.getItem(STORAGE_KEY);
+  const temporary = stale.create(valid({ title: 'Keep this local collection' }));
+  assert.equal(stale.storageConflict, true);
+  assert.equal(stale.hasUnsavedChanges, true);
+  stale.remove(temporary.id);
+  assert.equal(stale.hasUnsavedChanges, false, 'reverting local changes clears the warning, not the conflict');
+  assert.equal(stale.storageConflict, true);
+  assert.equal(storage.getItem(STORAGE_KEY), peer);
+});
+
 test('CRUD persists to a supplied adapter and reloads the complete collection', () => {
   const storage = memoryStorage();
   const store = createNotesStore(storage);

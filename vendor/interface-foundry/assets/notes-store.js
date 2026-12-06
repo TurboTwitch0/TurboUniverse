@@ -66,6 +66,7 @@ export function createNotesStore(storage) {
   let damagedCollection = false;
   let confirmedRaw;
   let storageConflict = false;
+  let hasUnsavedChanges = false;
 
   // A failed read must not overwrite an inaccessible, possibly valid collection.
   if (storage !== undefined && storage !== null) {
@@ -84,9 +85,14 @@ export function createNotesStore(storage) {
     } catch { canWrite = false; }
   }
 
+  // Untouched starter notes are not user edits, even without browser storage.
+  let confirmedCollection = JSON.stringify({ version: 1, notes });
+
   function save() {
     persistent = false;
     lastSaveSucceeded = false;
+    const encoded = JSON.stringify({ version: 1, notes });
+    hasUnsavedChanges = encoded !== confirmedCollection;
     if (!canWrite || damagedCollection || storageConflict) return;
     try {
       // Detect a newer snapshot before replacing it. localStorage has no atomic
@@ -95,9 +101,10 @@ export function createNotesStore(storage) {
         storageConflict = true;
         return;
       }
-      const encoded = JSON.stringify({ version: 1, notes });
       storage.setItem(STORAGE_KEY, encoded);
       confirmedRaw = encoded;
+      confirmedCollection = encoded;
+      hasUnsavedChanges = false;
       persistent = true;
       lastSaveSucceeded = true;
     } catch { /* Keep the current in-memory collection even if persistence fails. */ }
@@ -119,6 +126,7 @@ export function createNotesStore(storage) {
     get lastSaveSucceeded() { return lastSaveSucceeded; },
     get damagedCollection() { return damagedCollection; },
     get storageConflict() { return storageConflict; },
+    get hasUnsavedChanges() { return hasUnsavedChanges; },
     list() { return notes.map(clone); },
     create(value) {
       const content = fields(value);
