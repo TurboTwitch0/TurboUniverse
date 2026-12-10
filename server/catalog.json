@@ -417,5 +417,28 @@
     "year": 2026,
     "featured": false,
     "createdAt": "2026-12-01T03:49:04.139Z"
+  },
+  {
+    "id": "turbo-browser-discover",
+    "title": "TurboBrowser Discover",
+    "type": "app",
+    "url": "https://turbobrowser-discover.papudesi.chatgpt.site",
+    "description": "Find useful websites, save favorites, and keep a reading list in TurboBrowser Discover.",
+    "category": "Tools",
+    "year": 2026,
+    "featured": false,
+    "createdAt": "2026-12-10T03:36:17.000Z"
+  },
+  {
+    "id": "turbogemini360-studio",
+    "title": "TurboGemini360 Studio",
+    "type": "app",
+    "url": "https://github.com/TurboTwitch0/TurboGemini360V1",
+    "description": "Source only; the studio is not published as a live web app yet. Explore the TurboGemini360 Studio source and setup instructions on GitHub.",
+    "category": "Tools",
+    "year": 2026,
+    "featured": false,
+    "createdAt": "2026-12-10T03:36:17.000Z",
+    "status": "setup-pending"
   }
 ]
