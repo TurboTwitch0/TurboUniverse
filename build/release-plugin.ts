@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'Clearer worlds, safer sharing',
-        description: 'TurboWeb now appears under its correct name. Copying links or AI replies keeps your place, and temporary Foundry notes warn before you leave.',
+        title: 'TurboGemini360 Studio has a new link',
+        description: 'Open TurboGemini360 Studio directly from your collection. Your saved world and shared links still lead to the same entry.',
       }, null, 2) + '\n';
     },
     configureServer(server) {

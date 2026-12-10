@@ -433,12 +433,11 @@
     "id": "turbogemini360-studio",
     "title": "TurboGemini360 Studio",
     "type": "app",
-    "url": "https://github.com/TurboTwitch0/TurboGemini360V1",
-    "description": "Source only; the studio is not published as a live web app yet. Explore the TurboGemini360 Studio source and setup instructions on GitHub.",
+    "url": "https://turbogemini360.vercel.app/",
+    "description": "Explore TurboGemini360 Studio on the web.",
     "category": "Tools",
     "year": 2026,
     "featured": false,
-    "createdAt": "2026-12-10T03:36:17.000Z",
-    "status": "setup-pending"
+    "createdAt": "2026-12-10T03:36:17.000Z"
   }
 ]
