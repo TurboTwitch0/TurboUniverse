@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'TurboGemini360 Studio has a new link',
-        description: 'Open TurboGemini360 Studio directly from your collection. Your saved world and shared links still lead to the same entry.',
+        title: 'UniverseChat sign-in notice updated',
+        description: 'The UniverseChat card now tells you that Google sign-in is required before you open the page.',
       }, null, 2) + '\n';
     },
     configureServer(server) {
