@@ -30,7 +30,9 @@ const checked = [
   {
     title: 'UniverseChat',
     url: 'https://sites.google.com/view/turbochat/full-page-embed',
-    label: 'Google sign-in may be needed', action: 'Open Google page', message: googleMessage,
+    label: 'Google sign-in required', action: 'Open Google page',
+    checkedOn: 'December 17, 2026',
+    message: "On December 17, 2026, this link sent signed-out visitors to Google sign-in. Access depends on the account and the site's sharing settings.",
   },
 ];
 
@@ -92,7 +94,7 @@ try {
       assert.equal(await card.count(), 1);
       const note = card.getByRole('note');
       await note.getByText(expected.label, { exact: true }).waitFor();
-      assert.equal(await note.locator('small').innerText(), `Checked ${checkedOn}`);
+      assert.equal(await note.locator('small').innerText(), `Checked ${expected.checkedOn ?? checkedOn}`);
       assert.equal(await note.getAttribute('title'), expected.message);
       assert.equal(await note.evaluate(element => element.scrollWidth <= element.clientWidth + 1), true, 'Compact link notice fits its card');
       await assertLink(card.locator('.card-launch'), expected);

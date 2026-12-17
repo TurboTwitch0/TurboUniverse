@@ -21,7 +21,13 @@ const checks: Readonly<Record<string, LinkCheck>> = {
     action: 'Check original page',
   },
   'https://sites.google.com/stu.neisd.net/koolkats6/home': googleAccess,
-  'https://sites.google.com/view/turbochat/full-page-embed': googleAccess,
+  'https://sites.google.com/view/turbochat/full-page-embed': {
+    kind: 'google-access',
+    label: 'Google sign-in required',
+    checkedOn: 'December 17, 2026',
+    message: "On December 17, 2026, this link sent signed-out visitors to Google sign-in. Access depends on the account and the site's sharing settings.",
+    action: 'Open Google page',
+  },
 };
 
 export function getLinkCheck(url: string | undefined): LinkCheck | undefined {
