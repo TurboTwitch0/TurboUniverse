@@ -20,10 +20,13 @@ export default function AIStudio({ initialPrompt = '', active = true, starterReq
     });
   }
   return <>
-    <div className="ai-source-switch content-section" role="group" aria-label="Choose AI experience">
-      <button aria-pressed={source === 'local'} onClick={() => setSource('local')}>Free local AI</button>
-      <button ref={sampleTrigger} aria-pressed={source === 'sample'} onClick={() => openSamples()}>Sample tour</button>
-    </div>
+    <header className="ai-studio-head content-section">
+      <h1>AI studio<span aria-hidden="true">.</span></h1>
+      <div className="ai-source-switch" role="group" aria-label="Choose AI experience">
+        <button aria-pressed={source === 'local'} onClick={() => setSource('local')}>Free local AI</button>
+        <button ref={sampleTrigger} aria-pressed={source === 'sample'} onClick={() => openSamples()}>Sample tour</button>
+      </div>
+    </header>
     <div hidden={source !== 'local'}><LocalAIChat initialPrompt={initialPrompt} starterRequest={starterRequest} active={active && source === 'local'} onSampleTour={() => openSamples(true)} /></div>
     {sampleOpened && <div hidden={source !== 'sample'}><AIDemo active={active && source === 'sample'} /></div>}
   </>;

@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'UniverseChat sign-in notice updated',
-        description: 'The UniverseChat card now tells you that Google sign-in is required before you open the page.',
+        title: 'Local AI on more devices',
+        description: 'AI studio now runs on CPU or WebGPU. Your prompts stay on this device.',
       }, null, 2) + '\n';
     },
     configureServer(server) {
@@ -65,16 +65,20 @@ export function releasePlugin(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'release.json', source: release });
       // Keep the app's deferred screens available offline. The optional inference
       // runtime and its worker remain downloads requested by the AI workspace.
-      const assets = Object.values(bundle).filter(output => {
+      const assets: string[] = [];
+      const onDemand: string[] = [];
+      for (const output of Object.values(bundle)) {
+        const file = '/' + output.fileName;
         if (output.type === 'chunk') {
-          return !output.moduleIds.some(id => id.includes('/node_modules/@mlc-ai/'));
-        }
-        return /\.(css|woff2)$/.test(output.fileName);
-      }).map(output => `/${output.fileName}`).sort();
+          const modelRuntime = output.moduleIds.some(id => id.includes('/node_modules/@mlc-ai/') || id.includes('/node_modules/@wllama/'));
+          (modelRuntime ? onDemand : assets).push(file);
+        } else if (/\.(css|woff2)$/.test(file)) assets.push(file);
+        else if (file.endsWith('.wasm') || file.startsWith('/assets/local-ai.worker-')) onDemand.push(file);
+      }
       this.emitFile({
         type: 'asset',
         fileName: 'offline-assets.json',
-        source: JSON.stringify({ assets }),
+        source: JSON.stringify({ assets: assets.sort(), onDemand: onDemand.sort() }),
       });
     },
   };

@@ -29,6 +29,22 @@ test('brand names can be searched with punctuation or without their displayed sp
   assert.equal(discoverProjects(worlds, { ...options, filter: 'website', search: 'OrbitStudy' }).length, 0);
 });
 
+test('default searches favor exact names, prefixes, then names over incidental mentions', () => {
+  const projects = [
+    { ...worlds[0], id: 'mention', title: 'A game', description: 'Also try Orbit Study.' },
+    { ...worlds[0], id: 'partial', title: 'My Study Orbit' },
+    { ...worlds[0], id: 'prefix', title: 'OrbitStudy tools' },
+    { ...worlds[0], id: 'second', title: 'Orbit Study planner' },
+    worlds[1],
+  ];
+  const ids = changes => discoverProjects(projects, { ...options, search: 'Orbit-stúdy', ...changes }).map(p => p.id);
+  assert.deepEqual(ids({}), ['study', 'prefix', 'second', 'partial', 'mention']);
+  assert.deepEqual(ids({ filter: 'website' }), ['prefix', 'second', 'partial', 'mention']);
+  assert.deepEqual(ids({ filter: 'saved', savedIds: ['mention', 'study'] }), ['study', 'mention']);
+  assert.equal(ids({ sort: 'az' })[0], 'mention');
+  assert.deepEqual(ids({ search: '   ' }), projects.map(p => p.id));
+});
+
 test('sort modes are stable, handle missing dates, and preserve the source collection', () => {
   const original = worlds.map(p => p.id);
   assert.deepEqual(discoverProjects(worlds, { ...options, sort: 'newest' }).map(p => p.id), ['study', 'play', 'cafe']);

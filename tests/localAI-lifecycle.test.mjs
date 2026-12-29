@@ -62,7 +62,8 @@ test('Stop waits for the old stream to settle before another reply can begin', a
     if (replies === 1) { await gate.promise; yield chunk(' ignored after stop'); }
   });
   let finished = false;
-  const first = local.generateLocalReply([{ role: 'user', content: 'Hello' }], 'Chat', () => {}).then(value => { finished = true; return value; });
+  const updates = [];
+  const first = local.generateLocalReply([{ role: 'user', content: 'Hello' }], 'Chat', (...args) => updates.push(args)).then(value => { finished = true; return value; });
   await tick();
   local.stopLocalReply();
   await tick();
@@ -72,8 +73,21 @@ test('Stop waits for the old stream to settle before another reply can begin', a
   await assert.rejects(local.generateLocalReply([{ role: 'user', content: 'Next' }], 'Chat', () => {}), /already replying/);
   gate.resolve();
   assert.equal(await first, 'Partial reply');
+  assert.deepEqual(updates.at(-1), ['Partial reply', 'stopped']);
   assert.equal(local.getLocalAIState().busy, false);
   assert.equal(await local.generateLocalReply([{ role: 'user', content: 'Next' }], 'Chat', () => {}), 'Fresh reply');
+});
+
+test('The transcript receives a length-limit marker without changing the generated text', async t => {
+  const { local } = await fixture(t, async function* () {
+    yield chunk('Part of an answer');
+    yield { choices: [{ delta: {}, finish_reason: 'length' }] };
+  });
+  const updates = [];
+  const answer = await local.generateLocalReply([{ role: 'user', content: 'Hello' }], 'Chat', (...args) => updates.push(args));
+  assert.equal(answer, 'Part of an answer');
+  assert.deepEqual(updates.at(-1), [answer, 'limit']);
+  assert.equal(local.getLocalAIState().status, 'ready');
 });
 
 test('A stalled Stop releases the worker and asks for a model reload', async t => {

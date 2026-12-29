@@ -72,7 +72,6 @@ export default function ChristmasPlayer({ seasonalVisible = true, restoreRequest
   const [settings] = useState(savedSettings);
   const [open, setOpen] = useState(false);
   const [engaged, setEngaged] = useState(false);
-  const [docked, setDocked] = useState(false);
   const [uiHidden, setUIHidden] = useState(settings.hidden);
   const [trackId, setTrackId] = useState(settings.trackId);
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'>('idle');
@@ -114,11 +113,11 @@ export default function ChristmasPlayer({ seasonalVisible = true, restoreRequest
   }, [trackId, volume, muted, uiHidden, repeat]);
   useEffect(() => { onPlayingChange?.(status === 'playing'); }, [status, onPlayingChange]);
 
-  useEffect(() => { if (!seasonalVisible) { setOpen(false); setDocked(true); } }, [seasonalVisible]);
+  useEffect(() => { if (!seasonalVisible) setOpen(false); }, [seasonalVisible]);
   useEffect(() => {
     if (!restoreRequest) return;
     hiddenRef.current = false;
-    setUIHidden(false); setEngaged(true); setDocked(true); setOpen(true);
+    setUIHidden(false); setEngaged(true); setOpen(true);
   }, [restoreRequest]);
   useLayoutEffect(() => {
     if (restoreRequest && open && !uiHidden) toggleElement.current?.focus({ preventScroll: true });
@@ -242,12 +241,12 @@ export default function ChristmasPlayer({ seasonalVisible = true, restoreRequest
     bells.current = null;
     setTrackId(id);
   }
-  function toggleOpen() { setEngaged(true); if (open) setDocked(true); setOpen(current => !current); }
+  function toggleOpen() { setEngaged(true); setOpen(current => !current); }
   function pause() { cancelSeek(); videoPlayRequested.current = false; bells.current?.pause(); video.current?.pauseVideo?.(); if (localTrack) { attempt.current++; setPosition(bells.current?.position ?? 0); setStatus('paused'); setMessage('Paused. Your place is saved.'); } }
   function hide(pauseFirst = false) {
     if (pauseFirst) pause();
     hiddenRef.current = true;
-    setUIHidden(true); setEngaged(true); setDocked(true); setOpen(false);
+    setUIHidden(true); setEngaged(true); setOpen(false);
     if (!localTrack) {
       videoPlayRequested.current = false;
       window.clearTimeout(playerTimer.current);
@@ -357,7 +356,7 @@ export default function ChristmasPlayer({ seasonalVisible = true, restoreRequest
   const compactTitle = localTrack || engaged ? track.title : 'Christmas radio';
   const compactStatus = status === 'playing' ? 'Playing' : status === 'paused' ? 'Paused' : status === 'loading' ? 'Loading…' : status === 'error' ? 'Couldn’t play' : localTrack ? 'Listen offline' : 'Holiday playlist';
 
-  return <aside hidden={uiHidden} data-status={status} className={`christmas-player ${localTrack ? 'is-local' : 'is-video'}${open ? ' is-open' : engaged ? ' is-mini' : ''}${engaged && (docked || !open || !seasonalVisible) ? ' is-docked' : ''}`} aria-label="Christmas music" onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); setDocked(true); toggleElement.current?.focus(); } }}>
+  return <aside hidden={uiHidden} data-status={status} className={`christmas-player ${localTrack ? 'is-local' : 'is-video'}${open ? ' is-open' : engaged ? ' is-mini' : ''}${engaged ? ' is-docked' : ''}`} aria-label="Christmas music" onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); toggleElement.current?.focus(); } }}>
     <div className="christmas-player-top">
     <button className="christmas-player-toggle" ref={toggleElement} onClick={toggleOpen} aria-label={open ? 'Minimize Christmas radio' : 'Open Christmas radio'} title={open ? 'Minimize · music keeps playing' : 'Open Christmas radio'} aria-expanded={open} aria-controls={panelId}>
       <span className="christmas-player-icon"><Music2 size={19} aria-hidden="true" /></span>

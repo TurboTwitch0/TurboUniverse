@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowDownToLine, ArrowRight, ArrowUpRight, Check, CirclePlay, Command, Compass, Download, Globe2, Layers3, LayoutGrid, Menu, MonitorSmartphone, Music2, Plus, Search, Smartphone, Sparkles, Star, Trash2, WifiOff, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, Check, CirclePlay, Compass, Download, LogOut, Menu, MonitorSmartphone, Music2, Plus, Search, Settings2, Sparkles, Star, Trash2, WifiOff, X } from 'lucide-react';
 import ProjectDialog from './components/ProjectDialog';
 import OwnerLogin from './components/OwnerLogin';
 import { apiFetch, getOwnerKey, setOwnerKey, OWNER_SESSION_EXPIRED } from './api';
@@ -14,7 +14,7 @@ import { useWinterAtmosphere } from './useWinterAtmosphere';
 import ChristmasPlayer from './components/ChristmasPlayer';
 import { getWorldPresentation } from './popularWorlds';
 import { getCatalogDescription } from './catalogCopy';
-import { discoverProjects, type DiscoverySort } from './discovery';
+import { discoverProjects } from './discovery';
 import { useWorldLinks } from './useWorldLinks';
 import CopyWorldLink from './components/CopyWorldLink';
 import LinkCheckNote from './components/LinkCheckNote';
@@ -29,7 +29,11 @@ import { useSavedWorlds } from './useSavedWorlds';
 import { useViewNavigation } from './useViewNavigation';
 import type { View } from './navigation';
 import RelatedWorlds from './components/RelatedWorlds';
-import WorldImage from './components/WorldImage';
+import ProjectArt from './components/ProjectArt';
+import ProjectCard from './components/ProjectCard';
+import HeroSearch from './components/HeroSearch';
+import CollectionToolbar, { type DiscoveryControl, type ToolbarHandle } from './components/CollectionToolbar';
+import { useCollectionLayout } from './useCollectionLayout';
 import { useDiscoveryState } from './useDiscoveryState';
 import { isProjectCollection, type Project } from './projectCollection';
 import { createProjectExport } from './projectExport';
@@ -38,7 +42,6 @@ const AIStudio = lazy(() => import('./components/AIStudio'));
 const ChromebookAI = lazy(() => import('./components/ChromebookAI'));
 
 type CollectionFocus = { origin: HTMLElement; section: HTMLElement; grid: HTMLElement | null; index: number; kind: 'saved' | 'recent'; context: string; ready: boolean };
-type DiscoveryControl = 'search' | 'category' | 'sort' | 'active-filter' | 'all-worlds';
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 const scrollBehavior = (): ScrollBehavior => document.documentElement.dataset.motion === 'off' || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 type Capabilities = { canManage: boolean; requiresLogin: boolean; maxUploadBytes: number; storage: string };
@@ -54,20 +57,8 @@ function Mark({ small = false }: { small?: boolean }) {
   return <span className={`brand-mark ${small ? 'small' : ''}`} aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M23 2 6 23h12l-2 15 18-23H22l1-13Z" fill="currentColor" /></svg></span>;
 }
 
-function ProjectArt({ project, mode, large = false }: { project: Project; mode: 'earth' | 'space'; large?: boolean }) {
-  const scene = [...project.id].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0, 0) % 6;
-  const spaceScenes = ['cinematic-horizon', 'cinematic-nebula', 'space-03', 'space-04', 'space-05', 'space-06'];
-  const earthScenes = ['earth-spring', 'earth-hero', 'earth-detail', 'earth-winter'];
-  const image = project.coverUrl || (mode === 'space' ? getWorldPresentation(project)?.image : undefined) || `/images/${mode === 'earth' ? earthScenes[scene % earthScenes.length] : spaceScenes[scene]}.webp`;
-  return <div className={`project-art cinematic-project-art ${large ? 'large' : ''}`}>
-    <WorldImage src={image} fallbackSrc={mode === 'earth' ? '/images/earth-spring.webp' : '/images/cinematic-horizon.webp'} alt="" loading="lazy" decoding="async" width="1600" height="900" />
-    <span className="project-art-shade" aria-hidden="true" />
-    <div className="project-art-title"><span>{project.category}</span>{large ? <strong>{project.title}</strong> : <h3>{project.title}</h3>}<span>{project.type === 'app' ? 'AN APP BY TURBO' : 'A TURBO ORIGINAL'}</span></div>
-  </div>;
-}
-
 function useDialogFocus(ref: React.RefObject<HTMLDivElement | null>, close: () => void, returnFocus?: React.RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -146,7 +137,7 @@ function ProjectDetails({ project, onClose, onDelete, editable, saved, onToggleS
   }
   return <div className="dialog-backdrop" onClick={e => e.target === e.currentTarget && onClose()}><div className="detail-dialog" ref={ref} role="dialog" aria-modal="true" aria-labelledby="project-detail-title">
     <button className="icon-button detail-close" aria-label="Close project" onClick={onClose}><X /></button>
-    <ProjectArt project={project} mode={mode} large />
+    <ProjectArt project={project} mode={mode} />
     <div className="detail-content"><div className="project-tags"><span className="project-tag">{project.type}</span><span>{project.category}</span></div><h2 id="project-detail-title">{project.title}</h2><p>{project.description || 'A new world in the Turbo universe. Open it and explore.'}</p>
       <LinkCheckNote url={project.url} />
       <div className="detail-actions">{project.url && <a className="primary-button" href={project.url} target="_blank" rel="noopener noreferrer">{project.status === 'setup-pending' ? 'View project on GitHub' : getLinkCheck(project.url)?.action ?? `Explore ${project.type === 'app' ? 'app' : 'website'}`}<ArrowUpRight size={18} /></a>}{project.fileUrl && <a className="secondary-button" href={project.fileUrl} download={project.fileName}><Download size={18} />Download project</a>}<button className="secondary-button" onClick={onToggleSaved} aria-pressed={saved}><Star size={16} fill={saved ? 'currentColor' : 'none'} />{saved ? 'World saved' : 'Save this world'}</button></div>
@@ -171,12 +162,16 @@ export default function App() {
   const [view, setView] = useViewNavigation();
   const [visitedAI, setVisitedAI] = useState(view === 'ai');
   useEffect(() => { if (view === 'ai') setVisitedAI(true); }, [view]);
+  const [visitedChromebooks, setVisitedChromebooks] = useState(view === 'chromebooks');
+  useEffect(() => { if (view === 'chromebooks') setVisitedChromebooks(true); }, [view]);
   const [aiStarter, setAIStarter] = useState('');
   const [aiStarterRequest, setAIStarterRequest] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const { filter, setFilter, search, setSearch, category, setCategory, sort, setSort } = useDiscoveryState();
+  const discovery = useDiscoveryState();
+  const { filter, setFilter, search, setSearch, category, setCategory, sort, setSort } = discovery;
+  const [layout, setLayout] = useCollectionLayout();
   const [dialog, setDialog] = useState(false);
   const [film, setFilm] = useState(false);
   const { selected, unavailableWorld, openWorld: selectWorld, closeWorld: closeDetails } = useWorldLinks(projects, !loading && !error);
@@ -209,28 +204,13 @@ export default function App() {
   const { savedIds, toggleSavedWorld } = useSavedWorlds();
   const editable = capabilities.canManage && (!capabilities.requiresLogin || owner);
   const installRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const filtersRef = useRef<HTMLDivElement>(null);
-  const categoryRef = useRef<HTMLSelectElement>(null);
-  const sortRef = useRef<HTMLSelectElement>(null);
+  const toolbar = useRef<ToolbarHandle>(null);
   const [collectionDestination, setCollectionDestination] = useState<DiscoveryControl | null>(null);
-  const focusDiscoveryControl = useCallback((control: DiscoveryControl) => {
-    const target = control === 'search' ? searchRef.current
-      : control === 'category' ? categoryRef.current
-      : control === 'sort' ? sortRef.current
-      : control === 'all-worlds' ? filtersRef.current?.querySelector<HTMLButtonElement>('button')
-      : filtersRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if (!target) return false;
-    target.focus({ preventScroll: true });
-    // Keep the focused control clear of the sticky header, including on phones.
-    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    return true;
-  }, []);
   useLayoutEffect(() => {
     if (!collectionDestination) return;
-    if (view === 'collection') focusDiscoveryControl(collectionDestination);
+    if (view === 'collection') toolbar.current?.focusControl(collectionDestination, true);
     setCollectionDestination(null);
-  }, [collectionDestination, focusDiscoveryControl, view]);
+  }, [collectionDestination, view]);
   const pendingCollectionFocus = useRef<CollectionFocus | null>(null);
   const collectionFocusContext = JSON.stringify([view, filter, search, category, sort]);
   const [, finishCollectionFocus] = useState(0);
@@ -357,7 +337,7 @@ export default function App() {
       setMobileNav(false);
       navigationToggleRef.current?.focus({ preventScroll: true });
     };
-    const outside = (event: PointerEvent) => {
+    const outside = (event: PointerEvent | FocusEvent) => {
       const target = event.target;
       if (!(target instanceof Node) || navigationRef.current?.contains(target) || navigationToggleRef.current?.contains(target)) return;
       setMobileNav(false);
@@ -366,10 +346,12 @@ export default function App() {
     const resize = () => { if (wide.matches) setMobileNav(false); };
     document.addEventListener('keydown', dismiss);
     document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
     wide.addEventListener('change', resize);
     return () => {
       document.removeEventListener('keydown', dismiss);
       document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
       wide.removeEventListener('change', resize);
     };
   }, [mobileNav]);
@@ -381,24 +363,24 @@ export default function App() {
     if (prompt) setAIStarterRequest(request => request + 1);
     navigate('ai');
   };
-  const browseWorlds = ({ filter = 'all', category = 'all' }: { filter?: 'all' | 'website' | 'app' | 'saved'; category?: string }) => {
+  const browseWorlds = ({ filter = 'all', category = 'all', query = '' }: { filter?: 'all' | 'website' | 'app' | 'saved'; category?: string; query?: string }) => {
     closeDetails();
-    setSearch('');
+    setSearch(query);
     setSort('original');
     setFilter(filter);
     setCategory(category);
-    openCollectionControls(category === 'all' ? 'active-filter' : 'category');
+    openCollectionControls(query ? 'search' : category === 'all' ? 'active-filter' : 'category');
   };
   const retryProjects = () => { setError(''); setLoading(true); void loadProjects(); };
   const retryCollection = () => {
-    if (!focusDiscoveryControl('all-worlds')) document.getElementById('main-content')?.focus({ preventScroll: true });
+    if (!toolbar.current?.focusControl('all-worlds')) document.getElementById('main-content')?.focus({ preventScroll: true });
     retryProjects();
   };
   const retryRefresh = () => {
     document.getElementById('main-content')?.focus({ preventScroll: true });
     retryProjects();
   };
-  const explore = () => openCollectionControls('active-filter');
+  const explore = () => browseWorlds({});
   const exportProjects = () => {
     const manifest = createProjectExport(projects, { sourceOrigin: window.location.origin, exportedAt: new Date().toISOString() });
     const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
@@ -430,16 +412,11 @@ export default function App() {
     void clearRecent().then(() => settleCollectionFocus(focus)).catch(() => { settleCollectionFocus(focus); setToast('Recent worlds couldn’t be cleared. Please try again.'); });
   };
   const savedCount = projects.filter(project => savedIds.includes(project.id)).length;
-  const categories = [...new Set(projects.map(project => project.category))].sort((a, b) => a.localeCompare(b));
   const filtered = discoverProjects(projects, { filter, category, search, sort, savedIds });
   const resetDiscoveryAndFocus = () => {
-    focusDiscoveryControl('all-worlds');
+    toolbar.current?.focusControl('all-worlds');
     resetDiscovery();
   };
-  const hasFilters = !!search.trim() || category !== 'all' || filter !== 'all' || sort !== 'original';
-  const websites = projects.filter(p => p.type === 'website').length;
-  const apps = projects.filter(p => p.type === 'app').length;
-
   return <div className="app-shell" data-halloween={halloween ? 'true' : undefined} data-winter={winterActive ? 'true' : undefined} data-winter-snow={winter.snowRunning ? 'on' : 'off'}>
     {winterActive && <WinterPageBackdrop />}
     <a className="skip-link" href="#main-content" onClick={event => {
@@ -450,51 +427,106 @@ export default function App() {
     }}>Skip to content</a>
     <header className="site-header">{winterActive && <ChristmasLights />}<a href="#" className="brand" onClick={e => { e.preventDefault(); navigate('universe'); }} aria-label="TurboUniverse home"><Mark /><span>TURBO<span className="brand-light">UNIVERSE</span><sup>®</sup></span></a>
       <nav ref={navigationRef} className={mobileNav ? 'main-nav open' : 'main-nav'} aria-label="Main navigation" id="main-navigation"><button className={view === 'universe' ? 'active' : ''} aria-current={view === 'universe' ? 'page' : undefined} onClick={() => navigate('universe')}>The universe</button><button className={view === 'story' ? 'active' : ''} aria-current={view === 'story' ? 'page' : undefined} onClick={() => navigate('story')}>The story</button><button className={view === 'collection' ? 'active' : ''} aria-current={view === 'collection' ? 'page' : undefined} onClick={() => navigate('collection')}>My collection <span className="nav-count">{projects.length}</span></button><button className={view === 'ai' ? 'active' : ''} aria-current={view === 'ai' ? 'page' : undefined} onClick={() => openAI()}>AI studio</button><button className={`nav-chromebook-link ${view === 'chromebooks' ? 'active' : ''}`} aria-current={view === 'chromebooks' ? 'page' : undefined} title="AI (Chromebooks)" onClick={() => navigate('chromebooks')}><Sparkles size={13} />AI (Chromebooks)</button><a className="nav-foundry-link" href="/interface-foundry/" target="_blank" rel="noopener noreferrer" aria-label="Open Interface Foundry">Interface Foundry<ArrowUpRight size={13} /></a></nav>
-      <div className="header-actions"><button className="icon-button header-radio-button" ref={radioRestoreRef} onClick={() => { setToast(''); setRadioRequest(current => current + 1); }} aria-label="Show Christmas radio" title={radioPlaying ? 'Christmas radio · music playing' : 'Christmas radio'}><Music2 size={18} />{radioPlaying && <span className="radio-playing-dot" aria-hidden="true" />}</button><button className="icon-button header-search-button" onClick={focusCollectionSearch} aria-label="Search all worlds" title="Search all worlds"><Search size={18} /></button>{editable ? <button className="add-project-button" onClick={() => setDialog(true)} disabled={offline}><Plus size={16} />Add project</button> : capabilities.canManage && <button className="add-project-button" onClick={() => setLogin(true)} disabled={offline}>Manage collection</button>}{editable && capabilities.requiresLogin && <button className="text-button owner-signout" onClick={() => { setOwnerKey(''); setOwner(false); setDialog(false); setToast('You’re signed out of collection management.'); }}>Sign out</button>}<button ref={navigationToggleRef} className="icon-button mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Toggle navigation" aria-controls="main-navigation" aria-expanded={mobileNav}>{mobileNav ? <X /> : <Menu />}</button></div>
+      <div className="header-actions">
+        <button className="icon-button header-radio-button" ref={radioRestoreRef} onClick={() => { setToast(''); setRadioRequest(current => current + 1); }}
+          aria-label="Show Christmas radio" title={radioPlaying ? 'Christmas radio · music playing' : 'Christmas radio'}>
+          <Music2 size={18} />{radioPlaying && <span className="radio-playing-dot" aria-hidden="true" />}
+        </button>
+        <button className="icon-button header-search-button" onClick={focusCollectionSearch} aria-label="Search all worlds" title="Search all worlds">
+          <Search size={18} />
+        </button>
+        {editable ? <button className="add-project-button" onClick={() => setDialog(true)} disabled={offline} aria-label="Add project" title="Add project">
+          <Plus size={18} /><span>Add project</span>
+        </button> : capabilities.canManage && <button className="add-project-button" onClick={() => setLogin(true)} disabled={offline}
+          aria-label="Manage collection" title="Manage collection">
+          <Settings2 size={18} /><span>Manage collection</span>
+        </button>}
+        {editable && capabilities.requiresLogin && <button className="text-button owner-signout" aria-label="Sign out" title="Sign out"
+          onClick={() => { setOwnerKey(''); setOwner(false); setDialog(false); setToast('You’re signed out of collection management.'); }}>
+          <LogOut size={17} /><span>Sign out</span>
+        </button>}
+        <button ref={navigationToggleRef} className="icon-button mobile-menu" onClick={() => setMobileNav(!mobileNav)}
+          aria-label="Toggle navigation" aria-controls="main-navigation" aria-expanded={mobileNav}>
+          {mobileNav ? <X /> : <Menu />}
+        </button>
+      </div>
     </header>
 
     <UpdateAnnouncement />
-    <div className="appearance-layout"><AppearanceControls preferences={preferences} onChange={setPreferences} season={season} winterPreferences={winter.preferences} onWinterChange={winter.setPreferences} winterActive={winterActive} /></div>
     {halloween && <HalloweenBanner onDismiss={() => setHalloweenHidden(true)} />}
-    <div className={winterActive ? 'christmas-lounge' : 'christmas-radio-host'}>{winterActive && <WinterBanner snowEnabled={winter.preferences.snow} motionAllowed={winter.motionAllowed} onToggleSnow={() => winter.setPreferences(current => ({ ...current, snow: !current.snow }))} onDismiss={() => { winter.setPreferences(current => ({ ...current, display: 'off' })); document.querySelector<HTMLButtonElement>('.season-trigger')?.focus(); }} />}<ChristmasPlayer key="christmas-radio" seasonalVisible={winterActive} restoreRequest={radioRequest} onPlayingChange={setRadioPlaying} onHide={stillPlaying => { radioRestoreRef.current?.focus({ preventScroll: true }); setToast(stillPlaying ? 'Radio hidden. Music keeps playing; reopen it with the music button.' : 'Radio hidden. Reopen it with the music button.'); }} /></div>
 
-    {offline && <div className="offline-banner" role="status"><WifiOff size={15} /> You’re offline. Browse your cached collection. Website links need an internet connection.</div>}
+    {offline && <div className="offline-banner" role="status"><WifiOff size={15} /> {view === 'ai' || view === 'chromebooks' ? 'You’re offline. Loaded models and the calculator still work.' : 'You’re offline. Browse your cached collection. Website links need an internet connection.'}</div>}
 
     {error && projects.length > 0 && <div className="world-link-notice" role="alert"><p>Couldn’t refresh the collection. Showing your last loaded worlds.</p><button className="text-button" onClick={retryRefresh}>Retry refresh<ArrowRight size={15} /></button></div>}
 
     {unavailableWorld && <div className="world-link-notice" role="status"><p>This world isn’t in the current collection.</p><button className="text-button" onClick={() => browseWorlds({})}>Browse worlds<ArrowRight size={15} /></button><button className="icon-button" aria-label="Dismiss unavailable world" onClick={closeDetails}><X size={17} /></button></div>}
 
     <main id="main-content" tabIndex={-1}>
+      {view === 'universe' && <section className="hero cinematic-hero" aria-labelledby="hero-title">
+        {halloween && <HalloweenScene />}
+        {winterActive && <WinterScene />}
+        <div className="hero-copy">
+          <h1 id="hero-title" aria-label="TurboUniverse"><span className="hero-title-prefix">TURBO</span>UNIVERSE</h1>
+          <p className="hero-lead">All your worlds. One place.</p>
+          <HeroSearch projects={projects} mode={preferences.mode} loading={loading && !projects.length}
+            error={projects.length ? '' : error} onSelect={openWorld} onSearch={query => {
+              browseWorlds({ query });
+              if (error && !projects.length) retryProjects();
+            }} />
+          <div className="hero-actions">
+            <button className="primary-button" onClick={explore}>
+              {projects.length ? `Browse all ${projects.length} ${projects.length === 1 ? 'world' : 'worlds'}` : 'Browse collection'}
+              <ArrowRight size={17} />
+            </button>
+            <button className="film-button" onClick={() => setFilm(true)}><CirclePlay size={18} />The life of Turbo</button>
+          </div>
+        </div>
+      </section>}
+      <div className="atmosphere-toolbar">
+        <div className="appearance-layout">
+          <AppearanceControls preferences={preferences} onChange={setPreferences} season={season}
+            winterPreferences={winter.preferences} onWinterChange={winter.setPreferences} winterActive={winterActive} />
+        </div>
+        <div className={winterActive ? 'christmas-lounge' : 'christmas-radio-host'}>
+          {winterActive && <WinterBanner snowEnabled={winter.preferences.snow} motionAllowed={winter.motionAllowed}
+            onToggleSnow={() => winter.setPreferences(current => ({ ...current, snow: !current.snow }))}
+            onDismiss={() => {
+              winter.setPreferences(current => ({ ...current, display: 'off' }));
+              document.querySelector<HTMLButtonElement>('.season-trigger')?.focus();
+            }} />}
+          <ChristmasPlayer key="christmas-radio" seasonalVisible={winterActive} restoreRequest={radioRequest}
+            onPlayingChange={setRadioPlaying} onHide={stillPlaying => {
+              radioRestoreRef.current?.focus({ preventScroll: true });
+              setToast(stillPlaying ? 'Radio hidden. Music keeps playing. Reopen it with the music button.' : 'Radio hidden. Reopen it with the music button.');
+            }} />
+        </div>
+      </div>
       {view === 'universe' && <>
-        <section className="hero cinematic-hero" aria-labelledby="hero-title">
-          <div className="hero-cinema-grain" aria-hidden="true" />
-          {halloween && <HalloweenScene />}
-          {winterActive && <WinterScene />}
-          <div className="hero-copy"><div className="eyebrow hero-eyebrow"><span className="hero-coordinate">{winterActive ? 'THE CHRISTMAS EDITION' : 'A WORLD OF IDEAS'}</span><span className="hero-eyebrow-line" /><span>BY TURBO</span></div><h1 id="hero-title" aria-label="TurboUniverse"><span className="hero-title-prefix">TURBO</span>UNIVERSE</h1><p className="hero-lead">{winterActive ? 'All your worlds. Wrapped in wonder.' : 'All your worlds. One place.'}</p><p className="hero-description">Find your next favorite website. Keep your worlds close.<br />Bring your ideas to life with free, on-device AI.</p><div className="hero-actions"><button className="primary-button" onClick={explore}>Find your next world <ArrowUpRight size={18} /></button><button className="film-button" onClick={() => setFilm(true)}><CirclePlay size={19} strokeWidth={1.4} /> The life of Turbo</button></div></div>
-          <div className="hero-bottom"><span>01 / A UNIVERSE IN THE MAKING</span><button onClick={explore}>BEGIN EXPLORING <ArrowDown size={13} /></button><span className="hero-live"><span className="status-dot" /> {projects.length} WORLDS & COUNTING</span></div>
-        </section>
         <PersonalLaunchpad projects={projects} savedIds={savedIds} recentIds={recentIds} onSelect={openWorld} onLaunch={recordRecent} onBrowseSaved={() => browseWorlds({ filter: 'saved' })} />
+        <PopularWorlds mode={preferences.mode} projects={projects} onSelect={openWorld} onLaunch={recordRecent} onBrowse={explore} />
         <WorldStage projects={projects} savedIds={savedIds} mode={preferences.mode} onSelect={openWorld} onSave={toggleSaved} onCategory={category => browseWorlds({ category })} onLaunch={recordRecent} />
         <UniverseShowcase projects={projects} savedIds={savedIds} loading={loading && projects.length === 0} error={projects.length ? '' : error} onSelect={openWorld} onToggleSaved={toggleSaved} onBrowse={browseWorlds} onAI={openAI} onRetry={retryProjects} />
         <section className="neptune-section content-section" aria-labelledby="neptune-title"><div className="neptune-copy"><div className="section-kicker"><span className="short-line" /> THE TURBO SYSTEM</div><h2 id="neptune-title">A little gravity.<br /><span>A lot of possibility.</span></h2><p>Every idea needs a place to land. This is where Turbo’s experiments become worlds of their own—places to connect, play, learn, and see what’s next.</p><p className="neptune-invitation">Pick a world in orbit, or let curiosity choose for you.</p><div className="neptune-coordinate"><span>INSPIRED BY NEPTUNE</span><span>IMAGINATION HAS NO OUTER LIMIT.</span></div></div><OrbitScene projects={projects} onSelect={openWorld} /></section>
-        <PopularWorlds mode={preferences.mode} projects={projects} onSelect={openWorld} />
       </>}
 
       {(view === 'ai' || visitedAI) && <div hidden={view !== 'ai'}><SectionBoundary name="AI studio"><Suspense fallback={<div className="section-loading content-section" role="status">Loading AI studio…</div>}><AIStudio initialPrompt={aiStarter} starterRequest={aiStarterRequest} active={view === 'ai'} /></Suspense></SectionBoundary></div>}
-      {view === 'chromebooks' ? <SectionBoundary name="AI for Chromebooks"><Suspense fallback={<div className="section-loading content-section" role="status">Loading AI for Chromebooks…</div>}><ChromebookAI /></Suspense></SectionBoundary> : view === 'ai' ? null : view === 'story' ? <section className="story-page content-section"><div className="section-kicker"><span className="short-line" /> THE PERSON BEHIND THE PIXELS</div><div className="story-heading"><h1>A life in<br /><em>creation.</em></h1><div><p>Every universe starts somewhere.<br />This one starts with Turbo.</p><button className="secondary-button" onClick={() => setFilm(true)}><CirclePlay size={19} /> Play the cinematic story</button></div></div><div className="story-chapters">{story.map(chapter => <article key={chapter.number}><span className="chapter-number">{chapter.number}</span><div><span className="eyebrow">{chapter.label}</span><h2>{chapter.title}</h2><p>{chapter.text}</p></div><Sparkles size={24} /></article>)}</div><div className="story-ending"><Mark /><h2>The next chapter is<br /><span>already loading.</span></h2><button className="primary-button" onClick={explore}>Explore what’s been built <ArrowUpRight size={18} /></button></div></section> : <section className={`projects-section content-section ${view === 'collection' ? 'collection-page' : ''}`} id="projects">
-        <div className="section-kicker"><span className="short-line" /> {view === 'collection' ? 'YOUR CREATIVE CONTROL ROOM' : 'THE EVER-EXPANDING COLLECTION'}</div><div className="section-heading"><div><h2>{view === 'collection' ? 'My collection' : 'Enter the universe'}<span className="heading-period">.</span></h2><p>{view === 'collection' ? (editable ? 'All your creations, together. Add something new or take a look around.' : 'Every creation, together. Take a look around the Turbo universe.') : 'Different worlds. Same creative DNA. Find your next rabbit hole.'}</p></div><div className="project-total"><span>{String(projects.length).padStart(2, '0')}</span> {projects.length === 1 ? 'WORLD' : 'WORLDS'} & COUNTING<ArrowUpRight size={17} /></div></div>
-        {view === 'collection' && <div className="collection-stats"><div><Layers3 size={20} /><strong>{projects.length}</strong><span>Total projects</span></div><div><Globe2 size={20} /><strong>{websites}</strong><span>Websites</span></div><div><Smartphone size={20} /><strong>{apps}</strong><span>Apps</span></div><button className="secondary-button" onClick={exportProjects} disabled={!projects.length}><ArrowDownToLine size={17} /> Export project list</button></div>}
+      {(view === 'chromebooks' || visitedChromebooks) && <div hidden={view !== 'chromebooks'}><SectionBoundary name="AI for Chromebooks"><Suspense fallback={<div className="section-loading content-section" role="status">Loading AI for Chromebooks…</div>}><ChromebookAI active={view === 'chromebooks'} /></Suspense></SectionBoundary></div>}
+      {view === 'ai' || view === 'chromebooks' ? null : view === 'story' ? <section className="story-page content-section"><div className="section-kicker"><span className="short-line" /> THE PERSON BEHIND THE PIXELS</div><div className="story-heading"><h1>A life in<br /><em>creation.</em></h1><div><p>Every universe starts somewhere.<br />This one starts with Turbo.</p><button className="secondary-button" onClick={() => setFilm(true)}><CirclePlay size={19} /> Play the cinematic story</button></div></div><div className="story-chapters">{story.map(chapter => <article key={chapter.number}><span className="chapter-number">{chapter.number}</span><div><span className="eyebrow">{chapter.label}</span><h2>{chapter.title}</h2><p>{chapter.text}</p></div><Sparkles size={24} /></article>)}</div><div className="story-ending"><Mark /><h2>The next chapter is<br /><span>already loading.</span></h2><button className="primary-button" onClick={explore}>Explore what’s been built <ArrowUpRight size={18} /></button></div></section> : <section className={`projects-section content-section ${view === 'collection' ? 'collection-page' : ''}`} id="projects">
+        <div className="section-heading">
+          {view === 'collection' ? <>
+            <h1>My collection<span className="heading-period">.</span></h1>
+            <button className="secondary-button collection-export" aria-label="Export project list" title="Export project list" onClick={exportProjects} disabled={!projects.length}>
+              <ArrowDownToLine size={17} /><span>Export<span> project list</span></span>
+            </button>
+          </> : <h2>All worlds<span className="heading-period">.</span></h2>}
+        </div>
+        {view === 'collection' && <h2 className="visually-hidden">Browse projects</h2>}
         <RecentWorlds projects={projects} recentIds={recentIds} onSelect={openWorld} onLaunch={recordRecent} onClear={clearRecentWorlds} />
-        <div className="project-toolbar"><div className="filters" ref={filtersRef} role="group" aria-label="Filter projects"><button className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}><LayoutGrid size={15} /> All worlds <span>{projects.length}</span></button><button className={filter === 'website' ? 'active' : ''} aria-pressed={filter === 'website'} onClick={() => setFilter('website')}><Globe2 size={15} /> Websites <span>{websites}</span></button><button className={filter === 'app' ? 'active' : ''} aria-pressed={filter === 'app'} onClick={() => setFilter('app')}><Smartphone size={15} /> Apps <span>{apps}</span></button><button className={`saved-filter ${filter === 'saved' ? 'active' : ''}`} aria-pressed={filter === 'saved'} onClick={() => setFilter('saved')}><Star size={15} /> Saved <span>{savedCount}</span></button></div><label className="search-field"><Search size={16} /><input ref={searchRef} type="search" maxLength={200} aria-label="Search projects" placeholder="Find your world…" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setSearch(''); }} />{search ? <button className="search-clear" aria-label="Clear search" onClick={() => { setSearch(''); searchRef.current?.focus(); }}><X size={15} /></button> : <kbd><Command size={10} /> K</kbd>}</label></div>
-        <div className="discovery-controls"><p className="discovery-results" role="status" aria-label="Search results">{loading ? 'Finding your worlds…' : <><strong>{filtered.length}</strong> of {projects.length} worlds{search.trim() && <span> matching “{search.trim()}”</span>}</>}{hasFilters && <button onClick={resetDiscoveryAndFocus}>Reset filters <X size={12} /></button>}</p><div className="discovery-selects"><label>Category<select ref={categoryRef} aria-label="Category" value={category} onChange={event => setCategory(event.target.value)}><option value="all">Every category</option>{category !== 'all' && !categories.includes(category) && <option value={category}>{category}</option>}{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label><label>Sort by<select ref={sortRef} aria-label="Sort worlds" value={sort} onChange={event => setSort(event.target.value as DiscoverySort)}><option value="original">Original order</option><option value="featured">Featured first</option><option value="newest">Newest first</option><option value="az">Name, A–Z</option></select></label></div></div>
-        {hasFilters && <div className="active-discovery-filters" role="group" aria-label="Active filters">
-          {filter !== 'all' && <button onClick={() => { focusDiscoveryControl('all-worlds'); setFilter('all'); }} aria-label="Remove type filter"><span>{filter === 'website' ? 'Websites' : filter === 'app' ? 'Apps' : 'Saved worlds'}</span><X size={12} /></button>}
-          {category !== 'all' && <button onClick={() => { focusDiscoveryControl('category'); setCategory('all'); }} aria-label="Remove category filter"><span>{category}</span><X size={12} /></button>}
-          {!!search.trim() && <button onClick={() => { focusDiscoveryControl('search'); setSearch(''); }} aria-label="Remove search filter" title={search.trim()}><span>Search: {search.trim()}</span><X size={12} /></button>}
-          {sort !== 'original' && <button onClick={() => { focusDiscoveryControl('sort'); setSort('original'); }} aria-label="Reset sort order"><span>{sort === 'az' ? 'Name, A–Z' : sort === 'newest' ? 'Newest first' : 'Featured first'}</span><X size={12} /></button>}
-        </div>}
-        {error && !projects.length ? <div className="empty-state"><WifiOff size={28} /><h3>We lost the signal.</h3><p role="alert">{error}</p><button className="secondary-button" onClick={retryCollection}>Try again</button></div> : loading && !projects.length ? <div className="project-grid" aria-busy="true" aria-label="Loading projects"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : <div className="project-grid" aria-busy={loading || undefined}>
-          {filtered.map((project, index) => <article className="project-card" key={project.id}><button className="project-image-button" onClick={() => openWorld(project)} aria-label={`View ${project.title}`}><ProjectArt project={project} mode={preferences.mode} /><span className="card-index">{String(index + 1).padStart(2, '0')} / TURBO ORIGINAL</span>{project.featured && <span className="featured-badge"><Sparkles size={11} /> FEATURED</span>}<span className="card-open"><ArrowUpRight size={20} /></span></button><button className={`save-project-button ${savedIds.includes(project.id) ? 'saved' : ''}`} aria-label={`${savedIds.includes(project.id) ? 'Unsave' : 'Save'} ${project.title}`} aria-pressed={savedIds.includes(project.id)} onClick={() => toggleSaved(project)}><Star size={15} fill={savedIds.includes(project.id) ? 'currentColor' : 'none'} /></button><div className="project-card-body"><div className="project-tags"><span className="project-tag">{project.type === 'website' ? <Globe2 size={10} /> : <Smartphone size={10} />}{project.type}</span><span>{project.category}</span></div><button className="project-explore-link" onClick={() => openWorld(project)}><span>{project.status === 'setup-pending' ? 'View project details' : `Explore ${project.type === 'app' ? 'app' : 'website'}`}</span><ArrowUpRight size={17} /></button><p>{project.description || 'A new world in the Turbo universe. Open it and explore.'}</p><LinkCheckNote url={project.url} compact />{project.url && <a className="card-launch" href={project.url} target="_blank" rel="noopener noreferrer" onClick={() => recordRecent(project.id)} aria-label={`${project.status === 'setup-pending' ? 'View source for' : getLinkCheck(project.url)?.action ?? 'Launch'} ${project.title}`}>{project.status === 'setup-pending' ? 'View on GitHub' : getLinkCheck(project.url)?.action ?? 'Open world'}<ArrowUpRight size={14} /></a>}<div className="card-foot"><span className="status-dot" /> {project.status === 'setup-pending' ? 'SETUP PENDING' : 'IN THE UNIVERSE'}<span>TURBO ORIGINAL</span></div></div></article>)}
+        <CollectionToolbar ref={toolbar} projects={projects} savedCount={savedCount} resultCount={filtered.length}
+          loading={loading} discovery={discovery} layout={layout} onLayout={setLayout} onReset={resetDiscoveryAndFocus} />
+        {error && !projects.length ? <div className="empty-state"><WifiOff size={28} /><h3>We lost the signal.</h3><p role="alert">{error}</p><button className="secondary-button" onClick={retryCollection}>Try again</button></div> : loading && !projects.length ? <div className="project-grid" data-layout={layout} aria-busy="true" aria-label="Loading projects"><div className="skeleton-card" /><div className="skeleton-card" /><div className="skeleton-card" /></div> : <div className="project-grid" data-layout={layout} aria-busy={loading || undefined}>
+          {filtered.map(project => <ProjectCard project={project} key={project.id} mode={preferences.mode}
+            saved={savedIds.includes(project.id)} onSelect={openWorld} onSave={toggleSaved} onLaunch={recordRecent} />)}
           {!projects.length && <div className="empty-state catalog-empty"><Compass size={29} /><h3>{editable ? 'Your universe is waiting.' : 'No worlds have been added yet.'}</h3><p>{editable ? 'Add your first website or app to give this collection a place to begin.' : 'New worlds will appear here as they are added. You can check again any time.'}</p><button className="secondary-button" onClick={editable ? () => setDialog(true) : retryCollection}>{editable ? 'Add your first world' : 'Check for worlds'}<ArrowRight size={16} /></button></div>}
           {!filtered.length && projects.length > 0 && <div className="empty-state filter-empty"><Compass size={29} /><h3>{filter === 'saved' && !search.trim() && category === 'all' ? 'Keep your favorite worlds close.' : filter === 'app' && !search.trim() && category === 'all' ? 'Your next app belongs here.' : 'No worlds found.'}</h3><p>{filter === 'saved' && !search.trim() && category === 'all' ? 'Tap the star on any project to save it on this device.' : filter === 'app' && !search.trim() && category === 'all' ? (editable ? 'Add an app link or upload a project to expand your universe.' : 'There are more worlds on the way. Explore the rest of the collection.') : 'Try another search or explore a different category.'}</p><button className="secondary-button" onClick={resetDiscoveryAndFocus}>Show all worlds <ArrowRight size={16} /></button></div>}
           {editable && <button className="add-world-card" onClick={() => setDialog(true)} disabled={offline}><span className="add-world-orbit"><Plus size={28} strokeWidth={1.2} /></span><span className="eyebrow">THERE’S ALWAYS ROOM FOR MORE</span><strong>Your next world<br />starts here.</strong><span className="add-world-link">Add a project <ArrowUpRight size={16} /></span><span className="add-world-hint">A website, an app, a new possibility.</span></button>}

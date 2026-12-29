@@ -138,7 +138,8 @@ try {
   await viewWorld(blockedPage, 'TurboChat');
   await blockedPage.getByRole('button', { name: 'Revisit TurboChat', exact: true }).waitFor();
   await blockedPage.getByRole('button', { name: 'Clear recent worlds', exact: true }).click();
-  assert.equal(await blockedPage.locator('.recent-worlds').count(), 0);
+  // Even without storage, clearing the visit-only history waits for the Web Lock.
+  await blockedPage.locator('.recent-worlds').waitFor({ state: 'detached' });
   assert.deepEqual(blockedErrors, []);
   await blockedContext.close();
   console.log('Launchpad: personalized home shortcuts, saved/recent switching and filtered navigation, details, recent order and revisit, canonical secure launch, reload, clear preserving saved worlds, pending source links, malformed/blocked storage, desktop/390/320px passed.');

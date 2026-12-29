@@ -17,6 +17,7 @@ import './popular-worlds.css';
 import './refinements.css';
 import './brand.css';
 import './mobile-polish.css';
+import './collection.css';
 import './halloween.css';
 import './winter.css';
 import './christmas.css';

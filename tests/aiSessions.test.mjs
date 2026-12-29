@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readActivitySessions, saveActivitySessions } from '../src/lib/aiSessions.ts';
+import { localSessionSnapshot, readActivitySessions, saveActivitySessions } from '../src/lib/aiSessions.ts';
 
 function storage(t) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
@@ -43,4 +43,39 @@ test('Blocked or corrupted browser storage leaves an empty usable workspace', t 
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new Error('Blocked'); } });
   assert.equal(readActivitySessions('test', ['user']).size, 0);
   assert.doesNotThrow(() => saveActivitySessions('test', new Map()));
+});
+
+test('Reloading before output preserves an editable draft and never duplicates a pending turn', () => {
+  const previous = [{ id: 1, role: 'user', content: '2 + 2' }, { id: 2, role: 'assistant', content: '4', model: 'Calculator' }];
+  const messages = [...previous, { id: 3, role: 'user', content: 'Why?' }, { id: 4, role: 'assistant', content: '  ' }];
+  assert.deepEqual(localSessionSnapshot({ messages, prompt: '' }, true), { messages: previous, prompt: 'Why?' });
+  assert.deepEqual(localSessionSnapshot({ messages, prompt: 'Newer draft' }, true), { messages: previous, prompt: 'Newer draft' });
+  assert.equal(messages.length, 4);
+});
+
+test('Recovery marks unfinished text without changing the live, completed or explicitly stopped answer', () => {
+  const question = { id: 5, role: 'user', content: 'How?' };
+  const answer = { id: 6, role: 'assistant', content: 'Start with', model: 'Qwen3' };
+  const session = { messages: [question, answer], prompt: '' };
+  assert.deepEqual(localSessionSnapshot(session, true).messages, [question, { ...answer, partial: 'error' }]);
+  assert.equal(answer.partial, undefined);
+  assert.equal(localSessionSnapshot(session, false), session);
+  const stopped = { messages: [question, { ...answer, partial: 'stopped' }], prompt: '' };
+  assert.equal(localSessionSnapshot(stopped, true), stopped);
+});
+
+test('Long local drafts and the source model survive recovery while user-supplied model labels are discarded', t => {
+  storage(t);
+  const prompt = 'tree '.repeat(1000);
+  const messages = [
+    { id: 1, role: 'user', content: 'Hi', model: 'Qwen3', partial: 'limit' },
+    { id: 2, role: 'assistant', content: 'Hello', model: 'Qwen3', partial: 'limit' },
+    { id: 3, role: 'assistant', content: 'Hi', model: 'Unknown', partial: 'unknown' },
+    { id: 4, role: 'assistant', content: '96', model: 'Calculator' },
+  ];
+  saveActivitySessions('local', new Map([['Chat', { messages, prompt }]]), 6000);
+  const recovered = readActivitySessions('local', ['user', 'assistant'], 6000).get('Chat');
+  assert.equal(recovered.prompt, prompt);
+  assert.deepEqual(recovered.messages.map(item => item.model), [undefined, 'Qwen3', undefined, 'Calculator']);
+  assert.deepEqual(recovered.messages.map(item => item.partial), [undefined, 'limit', undefined, undefined]);
 });

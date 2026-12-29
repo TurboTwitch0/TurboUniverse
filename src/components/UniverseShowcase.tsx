@@ -40,7 +40,7 @@ export default function UniverseShowcase<T extends World>({ projects, savedIds, 
         <div className="showcase-ai-orbit" aria-hidden="true"><i /><i /><span><Sparkles size={29} strokeWidth={1.25} /></span><b>YOUR NEXT IDEA</b></div>
         <span className="showcase-label">A LITTLE SPARK. ALL YOURS.</span><h3>Big ideas.<br />Zero API bills.</h3><p>Real AI replies, generated on your device. Write, study, code, or follow a new idea.</p>
         <button className="showcase-prompt" onClick={() => onAI('Suggest five imaginative names for a space club.')} aria-label="Try the space club AI starter"><span>“What should I name my space club?”</span><ArrowUpRight size={16} /></button>
-        <button className="primary-button" aria-label="Open AI studio" onClick={() => onAI('')}>Open free AI<Sparkles size={16} /></button><span className="showcase-ai-note"><ShieldCheck size={13} />Opt-in download · compatible WebGPU browser</span>
+        <button className="primary-button" aria-label="Open AI studio" onClick={() => onAI('')}>Open free AI<Sparkles size={16} /></button><span className="showcase-ai-note"><ShieldCheck size={13} />Opt-in download · CPU or WebGPU</span>
       </div>
     </div>
     {!!categories.length && <div className="ecosystem-paths"><div><Search size={16} /><span>Follow your curiosity</span></div><div className="ecosystem-categories" role="group" aria-label="Explore ecosystem categories">{categories.map(category => <button key={category} onClick={() => onBrowse({ category })}>{category}<ArrowUpRight size={12} /></button>)}</div></div>}

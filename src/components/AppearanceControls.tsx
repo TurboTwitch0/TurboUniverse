@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown, Globe2, Leaf, Moon, Orbit, SlidersHorizontal, Snowflake, Sprout, Sun, X } from 'lucide-react';
+import { ChevronDown, Globe2, Leaf, Moon, Orbit, SlidersHorizontal, Snowflake, Sprout, Sun, TreePine, X } from 'lucide-react';
 import { SEASONS, SEASON_LABELS, type AppearancePreferences, type Season } from '../theme';
 import type { WinterPreferences } from '../winter';
 
@@ -41,11 +41,13 @@ export default function AppearanceControls({ preferences, onChange, season, wint
         <button className={preferences.mode === 'space' ? 'active' : ''} aria-pressed={preferences.mode === 'space'} onClick={() => onChange({ ...preferences, mode: 'space' })}><Orbit size={14} /> Space</button>
       </div>
       <div className="appearance-mode scheme-mode" role="group" aria-label="Color mode">
-        <button className={preferences.scheme === 'light' ? 'active' : ''} aria-pressed={preferences.scheme === 'light'} onClick={() => onChange({ ...preferences, scheme: 'light' })}><Sun size={14} /> Light</button>
-        <button className={preferences.scheme === 'dark' ? 'active' : ''} aria-pressed={preferences.scheme === 'dark'} onClick={() => onChange({ ...preferences, scheme: 'dark' })}><Moon size={14} /> Dark</button>
+        <button className={preferences.scheme === 'light' ? 'active' : ''} aria-label="Light" title="Light" aria-pressed={preferences.scheme === 'light'} onClick={() => onChange({ ...preferences, scheme: 'light' })}><Sun size={15} /><span>Light</span></button>
+        <button className={preferences.scheme === 'dark' ? 'active' : ''} aria-label="Dark" title="Dark" aria-pressed={preferences.scheme === 'dark'} onClick={() => onChange({ ...preferences, scheme: 'dark' })}><Moon size={15} /><span>Dark</span></button>
       </div>
-      <span className="appearance-tagline">Your world. Your perspective.</span>
-      {winterPreferences.display === 'off' && <button className="winter-restore-button" onClick={() => { trigger.current?.focus(); onWinterChange({ ...winterPreferences, display: 'on' }); }}><Snowflake size={14} aria-hidden="true" />Show Christmas</button>}
+      {winterPreferences.display === 'off' && <button className="winter-restore-button" aria-label="Show Christmas" title="Show Christmas"
+        onClick={() => { trigger.current?.focus(); onWinterChange({ ...winterPreferences, display: 'on' }); }}>
+        <TreePine size={17} aria-hidden="true" /><span>Show Christmas</span>
+      </button>}
       <button className="season-trigger" ref={trigger} aria-label="Appearance options" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => setOpen(true)}><SeasonIcon size={14} /><span>{winterActive ? 'Christmas' : SEASON_LABELS[season]}<span className="season-auto"> / {winterActive && winterPreferences.display === 'on' ? 'ON' : preferences.season === 'auto' ? 'AUTO' : 'PREVIEW'}</span></span><ChevronDown size={12} /></button>
     </section>
     {open && <div className="dialog-backdrop appearance-backdrop" onClick={event => { if (event.currentTarget === event.target) setOpen(false); }}>

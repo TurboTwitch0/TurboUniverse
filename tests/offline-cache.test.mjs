@@ -248,3 +248,29 @@ test('client and worker accept current URL, uploaded-file, and intentionally emp
     assert.equal(await context.usableProjectSnapshot(Response.json(payload)), true);
   }
 });
+
+test('upgrades retain previously requested runtimes only when the new manifest names the same file', async () => {
+  const current = new Map([
+    ['/offline-assets.json', Response.json({ onDemand: [
+      '/assets/cpuEngine-new.js', '/assets/wllama-old.wasm', '/assets/wllama-missing.wasm', '/api/projects',
+    ] })],
+  ]);
+  const old = new Map([
+    ['/assets/cpuEngine-old.js', new Response('stale runtime')],
+    ['/assets/wllama-old.wasm', new Response('matching runtime')],
+    ['/api/projects', new Response('outside the asset list')],
+  ]);
+  const global = vm.createContext({
+    self: { addEventListener() {} },
+    caches: {
+      open: async name => {
+        const entries = name === 'turbo-universe-shell-old' ? old : current;
+        return { match: async request => entries.get(request), put: async (request, response) => entries.set(request, response) };
+      },
+    },
+  });
+  vm.runInContext(source, global);
+  await global.retainOptionalAssets(['turbo-universe-shell-old', 'another-app-cache']);
+  assert.deepEqual([...current.keys()], ['/offline-assets.json', '/assets/wllama-old.wasm']);
+  assert.equal(await current.get('/assets/wllama-old.wasm').text(), 'matching runtime');
+});

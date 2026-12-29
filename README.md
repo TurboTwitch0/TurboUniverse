@@ -20,16 +20,22 @@ If Vercel reports that the repository has no requested branch or commit, verify 
 
 ## Run
 
-Requires Node.js 24 or newer. Python 3 is used by the TurboHome importer.
+Use Node.js 24. The TurboHome importer also requires Python 3.
 
 ```sh
-npm ci --cache /workspace/.npm-cache
+npm ci
 npm run dev
 ```
 
 The development frontend uses port 5173 and proxies the API on port 3001. For a production build, run `npm run build` followed by `npm start`; the Node server serves both the website and API on port 3001.
 
 ## Your collection
+
+Search from the home page to preview up to four matching worlds. Select a suggestion by touch or mouse, or use the arrow keys and Enter. Escape closes the suggestions and keeps your draft. Press Enter without a selection or choose **Search** to see all matches in **My collection**. The home search leaves the current filters and address alone until you submit. A full search starts with all types and categories.
+
+Exact names appear first, followed by names that start with the query, other title matches, and matches in descriptions or categories. Spaces, punctuation, and accents in a name are optional. You can change the sort order or narrow the results with filters. Press **Ctrl+K** or **Command+K** to focus collection search. Share the resulting address to keep the query, filters, and sort order.
+
+The collection opens as a list on screens up to 700 pixels wide and a grid on wider screens. Switch between **Grid view** and **List view** at any time. The browser remembers your choice across tabs and visits when local storage is available. With storage blocked, the choice lasts for the current page session.
 
 The collection starts with TurboHome and its imported project links. Add website/app links, upload cover images and project files, or bulk-import JSON or one URL per line. Search the collection, narrow it by project type or category, and sort the results to find your next world. Open project details, download uploaded files, and export project metadata. Uploading an archive stores a downloadable copy; importing a link opens the original website. Interface Foundry is separately bundled from its reviewed public source, as described below.
 
@@ -41,7 +47,7 @@ Curated destinations match stable record IDs or verified URLs, so an unrelated i
 
 The cinematic story is a creative introduction to Turbo’s work, rather than a factual personal biography.
 
-The default is Space + Light with a professional white, black, and blue palette. Dark mode uses near-black surfaces and an icy blue accent. The centered TurboUniverse title sits over cinematic space artwork. Website and app names sit in the center of image covers, with matching natural landscapes in Earth mode; custom uploaded covers take precedence. A Neptune-inspired discovery planet sits below the hero, followed by four curated popular destinations: TurboChat, TurboGames, TurboStocks, and Orbit Study. Cinematic background images are compressed, hosted locally, and available offline.
+The default is Space + Light with a professional white, black, and blue palette. Dark mode uses near-black surfaces and an icy blue accent. The centered TurboUniverse title sits over cinematic space artwork. Grid cards show website and app names over their covers. List rows pair the name with a thumbnail. Earth mode uses landscapes, and uploaded covers take precedence in both modes. The home page puts TurboChat, TurboGames, TurboStocks, and Orbit Study above the orbital showcase and Neptune discovery section. Cinematic background images are compressed, hosted locally, and available offline.
 
 ## Orbital discovery
 
@@ -53,25 +59,54 @@ The duplicate TurboStudy import was consolidated into Orbit Study. Its former sh
 
 The Space + Light identity uses a consistent cobalt, ink, mist, and cyan palette, the existing lightning mark, rounded components, and Space Grotesk typography. The home page’s live collection preview prioritizes the verified popular destinations; its star controls save real projects, its category paths open the filtered collection, and its AI starter opens an editable prompt without starting a model download. Empty, loading, and retry states use the same visual system. Motion follows the device preference and the appearance control.
 
-The home page’s **Your shortcuts** panel puts up to four saved or recently explored worlds within reach, with direct Open links and project previews. It appears only after you save or explore a world. Opening project details or a card’s **Open world** link also adds it to **Your launchpad**, a compact list of up to six recently explored worlds. Reopening moves it to the front; reload keeps the list when browser storage is available. **Clear recent** clears that history without changing saved worlds. Only project IDs stay in this browser, and browsing still works when storage is blocked. Unpublished projects have GitHub source links with **Setup pending** labels.
+The home page’s **Your shortcuts** panel puts up to four saved or recently explored worlds within reach, with direct Open links and project previews. It appears only after you save or explore a world. Opening details or launching a project from a card, including **Popular worlds**, adds it to **Recently viewed**. This row keeps up to six worlds in the collection. Scroll horizontally to reach the rest on smaller screens. Reopening a world moves it to the front. Reloading keeps the list when browser storage is available. **Clear recent** clears that history without changing saved worlds. Only project IDs stay in this browser, and browsing still works when storage is blocked. Unpublished projects have GitHub source links with **Setup pending** labels.
 
 Recent visits use fresh device history before each change. Supported Web Locks serialize saved and recent changes across tabs; absent or denied locks use an ordered per-page fallback. Browser localStorage caches can lag across renderer processes, so these shortcut lists remain best effort across tabs even when locks are available. If recent-history storage fails, that history stays available for the current visit until reload. Storage recovery does not copy a temporary list over another tab’s permanent history; reload reads the permanent list again.
 
 ## Free on-device AI
 
-Open **AI studio** in the navigation or home page preview. **Free local AI** runs the Apache-licensed Qwen2.5 0.5B model in a dedicated browser worker through WebLLM. It generates real streamed replies for Chat, Writing, Studying, Coding, and Brainstorming. There is no paid inference service, API key, subscription, billable credit, or server inference endpoint.
+Open **AI studio** at `/#ai`. You can draft a question, try an editable starter or explore **Sample tour** without downloading a model. The tour uses labeled prewritten replies. **Free local AI** generates real replies in a worker on your device. It requires HTTPS or localhost, enough available memory and a supported browser. No account, API key or paid inference service is needed.
 
-The model downloads only after **Download free model** is clicked: approximately 300 MB including model files and runtime. WebGPU and roughly 1 GB of working memory are required. The browser’s actual adapter and shader features determine support; devices without half-precision support use the compatible float32 variant. An unsupported browser shows an error rather than fake AI output. Model files come from the public MLC/Hugging Face hosts and are cached when the browser allows it. Prompts remain on the device. Downloads can be cancelled and retried. Leaving an AI section stops its in-progress reply; moving between sections retains conversations and a loaded model while an AI workspace remains mounted. **Unload model** or closing the page releases its worker and GPU resources.
+| Processor | Model | Approximate download | Input and reply limits |
+| --- | --- | --- | --- |
+| CPU | Qwen3 0.6B Q4_K_M via wllama | 400 MB including the selected WebAssembly runtime | Up to 1,400 input tokens and 320 generated tokens |
+| WebGPU | Qwen2.5 0.5B Instruct via WebLLM | 300 MB | Up to 1,200 UTF-8 input bytes and 192 reply tokens |
 
-This is a small model for basic help, not a guarantee of accurate or advanced reasoning. It has no web browsing or account access. Model context uses a few short recent messages; the visible conversation stays intact. The latest question must fit a 1,200-byte UTF-8 limit and is never silently cut off. Replies are capped at 192 tokens. One reply runs at a time, with a stop button and a 90-second timeout. Each activity keeps its own conversation and draft when switching modes or sections. This tab can recover its last 40 messages per activity after reload using session storage; **Clear** removes them, and storage restrictions fall back to memory. **Sample tour** remains a separate, clearly labeled preview with prewritten replies and no model download.
+**CPU** works without a graphics adapter. It uses single-threaded WebAssembly SIMD and needs Web Workers and Web Crypto. It can be slower than WebGPU. **WebGPU** uses the available graphics adapter and selects the appropriate half- or full-precision variant. Allow roughly 1 GB of working memory, potentially more during loading. Device policies and browser limits can still prevent a model from running.
 
-The implementation follows [WebLLM’s worker and cache documentation](https://webllm.mlc.ai/docs/user/advanced_usage.html). The installed version and its model configuration are pinned in the package lock.
+### Download, resume or open a local file
+
+- Select a processor and choose **Download free model**. Opening a page, checking the browser, switching processors or writing a draft never starts a model download. The app never downloads a second model as a fallback.
+- CPU downloads use five pinned data packages from the npm registry. Where site storage is available, the browser keeps each verified part. **Cancel download** stops work. **Resume download** reuses verified parts, even after a reload. On browsers with Web Locks, a second tab waits and reuses parts saved by the first. Cancelling the waiting tab leaves the active download alone. If locking is unavailable, simultaneous downloads can repeat work. A storage failure still allows a session in memory.
+- **Load saved model** checks the saved CPU parts without requesting missing weights. If a part is damaged, choose **Resume download** to repair it. Offline use also requires the app and runtime to be cached. After a runtime update you may need one online visit to load the new files.
+- To use your own copy, choose **CPU → Use local file** and select the exact [Qwen3-0.6B-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf) file (397 MB). The app verifies the file on your device. It never uploads the file or copies it into the model cache. Select it again after unloading.
+- **Unload model** frees the worker and its memory. To recover disk space, unload the CPU model and choose **Model details → Remove saved model**. This leaves conversations and the offline catalog intact. WebGPU files are cached separately by WebLLM when supported.
+
+### Writing and privacy
+
+**Calculate** works in either local mode even before loading a model. Enter two numbers with an operation such as `12 × 8`, `0.1 + 0.2` or `What is 5 divided by 3?`. The calculator uses exact arithmetic for addition, subtraction, multiplication and division. It accepts signed numbers with up to 15 integer digits and six decimal places. Long or repeating decimals are displayed as reduced fractions. The chat and text export label these results **Local calculator**. Requests for explanations, word problems and longer expressions go to the selected model when it is ready.
+
+In CPU mode, **Think before replying** gives the model a short reasoning step within its 320-token budget. The chat displays the answer. Chat starts with this option on. Writing, Studying, Coding and Brainstorming start in the faster mode. You can change the setting for each activity during your visit. Check important facts and answers to word problems in either mode.
+
+Each activity keeps a separate draft and conversation. Enter adds a line. Ctrl or Command + Enter submits the current prompt. **Expand chat** gives the transcript the full screen. Use Escape or **Exit expanded chat** to return without losing your draft.
+
+The local editor accepts up to 6,000 characters. The selected model’s input limit still applies. Long prompts can take several minutes on slower devices. For faster replies, ask about one section at a time. CPU mode uses the loaded model’s tokenizer and shows its progress while reading the prompt. Oversized prompts are rejected before generation. The latest question is passed in full with as many of the last three complete exchanges as fit. Neither model can browse the web or access your accounts.
+
+**Stop reply** keeps any text already generated. If you stop before the first word, the question returns to the editor. Replies that stop early carry a label in the chat and export. **Draft a follow-up** prepares an editable request to continue. The same context limits apply to follow-ups.
+
+One reply can run at a time. Leaving a workspace stops its reply while keeping the loaded model available. Loading times out after five minutes of inactivity. Generation times out after 90 seconds without processing updates or output.
+
+Prompts and replies stay on the device. This tab can recover the last 40 messages per activity from session storage. If you reload during a reply, the editor restores an unanswered question. Any partial answer stays in the conversation with an **Interrupted** label. Reload the model to continue. With storage disabled, drafts and chat stay in memory. **Save chat as text** exports the current transcript. **Clear chat** removes the current activity’s conversation and draft.
+
+### Model sources
+
+The CPU model is the Unsloth quantization of Qwen3 0.6B, revision `50968a4468ef4233ed78cd7c3de230dd1d61a56b`. The 396,705,472-byte GGUF has SHA-256 `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`. The [TriPilot manifest](https://www.npmjs.com/package/tripilot-model-qwen/v/0.1.0-alpha.1) describes the five consecutive byte ranges. The downloader verifies each compressed package before decompression, reads only the weight payload and checks its SHA-256. Cached parts and selected files are checked against the same pinned ranges. No package scripts or code from the model downloads are executed.
+
+Both [wllama](https://github.com/ngxson/wllama) runtime variants are served from the app’s own origin. [WebLLM](https://webllm.mlc.ai/docs/user/advanced_usage.html) obtains its model and runtime from Hugging Face and MLC. The site build contains no model weights. See the [license notices](public/local-ai-notices.txt).
 
 ## AI (Chromebooks)
 
-Open **AI (Chromebooks)** in the navigation or visit **/#chromebooks**. Its visible label, hover title, keyboard focus, and browser document title identify the dedicated section. It uses the same real Qwen2.5 on-device engine as AI Studio, with an optional browser compatibility check and a clearly labeled prewritten example. Opening the section or checking the browser does not download the model. The original AI Studio and Sample tour remain available.
-
-The section runs as a normal website with keyboard, trackpad, and touch controls; no extension or app installation is required. Real local generation requires HTTPS, an accessible WebGPU adapter, the explicit model download, and sufficient memory. Current ChromeOS devices differ in graphics support, and managed devices may restrict the features or downloads. Actual school-managed Chromebook access has not been tested. No proxy, hidden launcher, filtering workaround, paid inference service, or new account is added.
+Open **AI (Chromebooks)** at `/#chromebooks`. **Check this browser** reports CPU and WebGPU support without downloading weights. A Chromebook without WebGPU can use CPU mode when permitted. The page shares the loaded engine with AI studio and keeps its own conversations, drafts and a prewritten example. No extension or app installation is needed. Managed Chromebooks may restrict browser capabilities, downloads or storage. Physical school-managed devices have not been tested.
 
 ## Current project destinations
 
@@ -93,7 +128,7 @@ To update Foundry, review a new public upstream revision, replace the vendored f
 
 Main sections have shareable addresses: `/#collection`, `/#story`, and `/#ai`. Reloading and browser Back/Forward retain the selected section. The search shortcut opens the collection directly. Project details include **Keep exploring**, with up to three related public destinations; setup-pending projects are excluded.
 
-AI replies have **Copy reply** controls, with a selectable text field if clipboard access is unavailable. Use **Ctrl/Command + Enter** to submit a prompt; plain Enter adds a new line. The sample tour remains explicitly prewritten, and local AI still requires an opt-in model download.
+AI replies have **Copy reply** controls, with a selectable text field if clipboard access is unavailable. Use **Ctrl/Command + Enter** to submit a prompt; plain Enter adds a new line. The sample tour remains explicitly prewritten, and local AI requires an explicit model download, a saved model or a verified local file.
 
 ## Make it your atmosphere
 
@@ -122,7 +157,7 @@ The importer reads publicly accessible pages within the supplied TurboHome direc
 
 ## Install the app
 
-Use **Get the app** for device instructions. Browsers that support installation offer a native install prompt. Safari supports Share → Add to Home Screen. Installation requires HTTPS or localhost. The production service worker retains the shell, deferred AI screen interfaces, local artwork, and last successful project list for offline browsing. The prewritten AI Sample tour works offline after the initial visit; real inference still requires the separately downloaded model and a compatible device. Adding, removing, uploading, and opening external websites require a connection. Failed or malformed collection refreshes retain the last loaded worlds and offer Retry. Unusable status-200 payloads cannot replace a valid offline collection, and upgrades skip poisoned snapshots; intentionally empty collections remain valid. Service worker upgrades carry the last offline collection into the new cache. Cross-tab fetches keep the newest complete valid snapshot; slow cache writes do not delay live browsing. This is a progressive web app, not an App Store or Play Store package.
+Use **Get the app** for device instructions. Browsers that support installation offer a native install prompt. Safari supports Share → Add to Home Screen. Installation requires HTTPS or localhost. The production service worker retains the shell, deferred AI screen interfaces, local artwork, and last successful project list for offline browsing. The prewritten AI Sample tour works offline after the initial visit; the CPU model can run offline after the app, selected runtime and verified weights are available locally. Adding, removing, uploading, and opening external websites require a connection. Failed or malformed collection refreshes retain the last loaded worlds and offer Retry. Unusable status-200 payloads cannot replace a valid offline collection, and upgrades skip poisoned snapshots; intentionally empty collections remain valid. Service worker upgrades carry the last offline collection into the new cache. Cross-tab fetches keep the newest complete valid snapshot; slow cache writes do not delay live browsing. This is a progressive web app, not an App Store or Play Store package.
 
 Offline page updates save the required entry files and deferred screens before replacing the last complete cached page. Interrupted downloads, a mismatched release manifest, or denied cache writes retain that working page. Online navigation continues while the worker prepares its offline snapshot, and existing hashed files remain available to open tabs.
 
@@ -135,6 +170,9 @@ python3 scripts/import-turbohome.test.py
 node scripts/smoke.mjs
 node scripts/smoke-vercel.mjs
 node scripts/smoke-features.mjs
+npm run test:discovery
+npm run test:home-search
+npm run test:link-checks
 node scripts/smoke-ai.mjs
 npm run test:radio
 node scripts/smoke-launchpad.mjs
@@ -146,7 +184,13 @@ npm run test:foundry
 
 Production dependency maintenance uses `npm audit --omit=dev`. The lockfile includes patched Multer and body-parser versions. A narrow override keeps the Blob SDK’s OIDC configuration helper on its patched 0.3.x line until the upstream dependency pin advances; the Blob SDK API stays unchanged.
 
-`npm run test:local-ai` is the separate real-inference check. It downloads the model, requires a working WebGPU device, and uses a persistent isolated browser profile under the task’s work directory. It verifies real replies and another response with external network requests blocked. It is intentionally separate from the standard API tests and daily refresh.
+Real inference checks are separate from the normal test suite and daily refresh. Run them after building. They download hundreds of megabytes unless you provide a verified local model file.
+
+- `npm run test:local-ai` selects the WebGPU test on a real adapter or the CPU test otherwise.
+- `npm run test:cpu-ai` checks the public CPU download, cancellation, resume, worker upgrade, offline reload, repair and cache removal in an isolated Chromium profile.
+- `CPU_MODEL_PATH=/path/to/Qwen3-0.6B-Q4_K_M.gguf npm run test:cpu-ai` uses a local file without downloading weights. Both CPU paths check real replies, prompt limits, stopping, transcript export, unloading and reuse between pages.
+- Set `CPU_AI_FULL_CONTEXT=1` for `npm run test:cpu-ai` to read and answer a 1,400-token question offline. This optional check can take several minutes.
+- `npm run test:webgpu-ai` explicitly requires a working WebGPU adapter. It uses a persistent isolated browser profile under the work directory and verifies real replies with outside requests blocked after loading.
 
 The browser checks use Playwright and installed Chromium (`CHROMIUM_PATH` can override its location), start isolated servers, and leave your collection unchanged. Build first. Feature checks cover all eight seasonal appearances, calendar rollover, hemisphere selection, saved-world persistence, orbit interactions, announcement expiry, and mobile layout. The API tests use temporary storage and exercise real HTTP requests, persistence, validation, and multipart uploads.
 

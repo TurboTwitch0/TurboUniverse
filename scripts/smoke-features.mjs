@@ -132,8 +132,18 @@ try {
   release = { ...release, id: 'second-feature-release' };
   await page.reload();
   await page.getByRole('status', { name: 'Latest update' }).waitFor();
+  await context.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  const offlineChecks = [];
+  const trackRelease = request => { if (request.url() === origin + '/release.json') offlineChecks.push(request.url()); };
+  page.on('request', trackRelease);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.clock.fastForward(48 * 60 * 60 * 1000 + 1000);
   await page.getByRole('status', { name: 'Latest update' }).waitFor({ state: 'hidden' });
+  page.off('request', trackRelease);
+  assert.deepEqual(offlineChecks, [], 'An offline tab expires its announcement without refreshing over the network');
+  await Promise.all([page.waitForResponse(origin + '/release.json'), context.setOffline(false)]);
+  console.log('PASS offline announcement expiry, no background checks and refresh on reconnect.');
 
   await mkdir('/tmp/turbo-seasons-checks', { recursive: true });
   await page.evaluate(() => window.scrollTo(0, 0));

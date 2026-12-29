@@ -37,7 +37,7 @@ const checked = [
 ];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const screenshots = path.resolve(root, '../../outputs/hub-improvements-2026-11-30');
+const screenshots = path.resolve(process.env.LINK_CHECK_OUTPUT_DIR || path.join(tmpdir(), 'turbouniverse-link-checks'));
 const temporary = await mkdtemp(path.join(tmpdir(), 'turbo-link-checks-'));
 const app = express();
 const server = createHttpServer(app);

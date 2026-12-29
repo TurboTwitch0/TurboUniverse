@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = path.resolve(root, '../local-ai-browser');
 const screenshots = path.resolve(root, '../local-ai-checks');
 const origin = 'http://127.0.0.1:5098';
-const modelRequest = url => /huggingface\.co\/.*Qwen2.5|raw\.githubusercontent\.com\/mlc-ai\/binary-mlc-llm-libs/.test(url);
+const modelRequest = url => /huggingface\.co\/.*Qwen2.5|raw\.githubusercontent\.com\/mlc-ai\/binary-mlc-llm-libs|registry\.npmjs\.org\/tripilot-model/.test(url);
 const weightRequest = url => /params_shard_\d+\.bin(?:\?|$)/.test(url);
 const app = express();
 const api = createVercelApp({ blobToken: '', adminKey: '' });
@@ -20,7 +20,7 @@ app.use(express.static(path.join(root, 'dist')));
 const server = app.listen(5098, '127.0.0.1');
 await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
 const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const executablePath = process.env.CHROMIUM_PATH || (existsSync(edge) ? edge : undefined);
+const executablePath = process.env.CHROMIUM_PATH || [edge, '/usr/bin/chromium'].find(existsSync);
 let context;
 let releaseHeld;
 const report = { adapter: null, replies: [], checks: [] };
@@ -59,10 +59,13 @@ try {
   await unsupported.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { configurable: true, get: () => undefined }));
   const unsupportedPage = await unsupported.newPage();
   await openAI(unsupportedPage);
-  await unsupportedPage.getByRole('button', { name: 'Download free model', exact: true }).click();
-  await unsupportedPage.getByRole('alert').filter({ hasText: 'does not support WebGPU' }).waitFor();
+  assert.equal(await unsupportedPage.getByRole('button', { name: 'CPU', exact: true }).getAttribute('aria-pressed'), 'true');
+  await unsupportedPage.getByRole('button', { name: 'WebGPU', exact: true }).click();
+  await unsupportedPage.getByText('WebGPU is unavailable', { exact: false }).waitFor();
+  assert.equal(await unsupportedPage.getByRole('button', { name: 'Download free model', exact: true }).isDisabled(), true);
+  await unsupportedPage.getByRole('button', { name: 'Use CPU', exact: true }).click();
   assert.deepEqual(unsupportedDownloads, []);
-  report.checks.push('Unsupported browser reports capability error without downloading a model');
+  report.checks.push('A browser without WebGPU offers CPU without downloading a model');
   await unsupported.close();
 
   const page = context.pages()[0] || await context.newPage();
@@ -95,6 +98,7 @@ try {
     await route.continue();
   });
   await openAI(page);
+  await page.getByRole('button', { name: 'WebGPU', exact: true }).click();
   report.adapter = await page.evaluate(async () => {
     const adapter = await navigator.gpu?.requestAdapter();
     return adapter ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, fallback: adapter.info.isFallbackAdapter, f16: adapter.features.has('shader-f16') } : null;

@@ -35,7 +35,7 @@ async function newPage(viewport = { width: 1440, height: 1900 }) {
   const modelDownloads = [];
   page.on('pageerror', error => errors.push(error.message));
   // A visit to AI Studio must leave its explicitly requested model download idle.
-  await context.route(/https:\/\/(?:[^/]+\.)?(?:huggingface\.co|hf\.co|mlc\.ai)\//, route => {
+  await context.route(/https:\/\/(?:[^/]+\.)?(?:huggingface\.co|hf\.co|mlc\.ai|registry\.npmjs\.org)\/|\/assets\/(?:cpuEngine-|wllama-|local-ai\.worker-)/, route => {
     modelDownloads.push(route.request().url());
     return route.abort();
   });
@@ -299,7 +299,8 @@ async function verifyLoadingAndRetry() {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ projects: emptyRequests === 1 ? [] : catalog }) });
   });
   await empty.page.goto(origin);
-  await empty.page.getByRole('heading', { name: 'Your universe is waiting.', exact: true }).waitFor();
+  await empty.page.getByRole('heading', { name: 'No worlds have been added yet.', exact: true }).waitFor();
+  assert.equal(await empty.page.getByRole('button', { name: 'Add your first world' }).count(), 0, 'Public visitors see retry, not management actions');
   await noOverflow(empty.page, 'Empty catalog');
   await empty.page.locator('.catalog-empty').scrollIntoViewIfNeeded();
   await capture(empty.page, 'state-empty.png');

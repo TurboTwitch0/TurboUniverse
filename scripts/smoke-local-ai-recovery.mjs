@@ -85,7 +85,10 @@ async function fixture(origin, previous = []) {
     if (new URL(route.request().url()).origin === origin) return route.continue();
     external.push(route.request().url()); return route.abort();
   });
-  await context.addInitScript(messages => sessionStorage.setItem('turbo-local-ai-sessions', JSON.stringify({ Chat: { messages, prompt: '' } })), previous);
+  await context.addInitScript(messages => {
+    const key = 'turbo-local-ai-sessions';
+    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, JSON.stringify({ Chat: { messages, prompt: '' } }));
+  }, previous);
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
@@ -156,6 +159,40 @@ try {
     await page.evaluate(() => window.__localAIRecovery.finish('It forms liquid droplets.')); await partial.settled();
   } finally { await partial.context.close(); }
 
+  const reloaded = await fixture(origin, previous);
+  try {
+    const { page, prompt } = reloaded;
+    const question = 'A clear night. '.repeat(72) + 'What is a lunar eclipse?';
+    await page.setViewportSize({ width: 640, height: 640 });
+    await reloaded.load(); await reloaded.send(question);
+    const log = page.getByRole('log', { name: 'Local AI conversation' });
+    assert.equal(await log.evaluate(node => node.tabIndex), 0);
+    await log.press('Home');
+    await page.waitForFunction(() => document.querySelector('.ai-messages').scrollTop === 0);
+    await page.getByRole('button', { name: 'Jump to latest reply' }).press('Enter');
+    assert.ok(await log.evaluate(node => node === document.activeElement));
+    await page.waitForFunction(() => {
+      const node = document.querySelector('.ai-messages');
+      return node.scrollHeight - node.scrollTop <= node.clientHeight + 1;
+    });
+    await page.reload();
+    assert.equal(await prompt.inputValue(), question, 'Reload before the first word restores an editable draft');
+    assert.deepEqual(await page.locator('.ai-message p').allTextContents(), previous.map(item => item.content));
+    await reloaded.load(); await reloaded.send(question);
+    await page.evaluate(() => window.__localAIRecovery.stream('A lunar eclipse happens when'));
+    await page.getByText('A lunar eclipse happens when', { exact: true }).waitFor();
+    await page.reload();
+    await prompt.waitFor();
+    assert.equal(await prompt.inputValue(), '');
+    assert.deepEqual(await page.locator('.ai-message p').allTextContents(),
+      [...previous.map(item => item.content), question, 'A lunar eclipse happens when']);
+    assert.match(await page.locator('.ai-message-assistant strong').last().innerText(), /Interrupted/);
+    await reloaded.load();
+    await page.getByRole('button', { name: 'Draft a follow-up' }).click();
+    assert.match(await prompt.inputValue(), /continue your previous reply/i);
+    console.log('PASS reload during processing restores the draft or marks the partial answer as interrupted.');
+  } finally { await reloaded.context.close(); }
+
   const stopped = await fixture(origin);
   try {
     const { page, prompt } = stopped;
@@ -170,6 +207,8 @@ try {
     assert.equal(await page.getByRole('alert').count(), 0, 'Leaving a workspace cleanly stops without entering error recovery');
     assert.equal(await page.evaluate(() => window.__localAIRecovery.stops), 2);
     await page.evaluate(() => window.__localAIRecoveryUI.setActive(true));
+    assert.equal(await prompt.inputValue(), 'And planets?', 'A clean stop before the first word should restore the question');
+    assert.deepEqual(await page.locator('.ai-message p').allTextContents(), ['Tell me about stars.', 'Stars shine with their own light.']);
     await stopped.send('One more question');
     await page.evaluate(() => window.__localAIRecoveryUI.setMounted(false));
     await prompt.waitFor({ state: 'hidden' });

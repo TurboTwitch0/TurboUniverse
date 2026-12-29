@@ -15,18 +15,23 @@
 .halloween-pumpkins { position: absolute; bottom: 84px; left: 5%; display: flex; align-items: end; filter: drop-shadow(0 6px 25px #ff9b3b30); }
 .halloween-pumpkins > svg:first-child { width: clamp(62px, 8vw, 108px); transform: rotate(-9deg); }
 .halloween-pumpkins > svg:last-child { width: clamp(44px, 5vw, 70px); margin-left: -8px; transform: rotate(8deg); }
-.halloween-hero-note { position: absolute; right: 6%; bottom: 109px; font-size: 7px; letter-spacing: 1.8px; line-height: 1.6; color: #ffe2ba; max-width: 180px; text-align: right; }
-.app-shell[data-halloween] .hero-live .status-dot { background: #ffc178; box-shadow: 0 0 12px #ffad5766; }
+.halloween-hero-note { position: absolute; right: 6%; bottom: 109px; font-size: 11px; letter-spacing: 1px; line-height: 1.6; color: #ffe2ba; max-width: 180px; text-align: right; text-shadow: 0 1px 4px #071222; }
 .app-shell[data-halloween] .cinematic-hero .hero-title-prefix { color: #ffe2c1; }
 @keyframes halloween-drift { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(9px) rotate(1deg); } }
 :root[data-motion='off'] .halloween-bats { animation: none; }
 @media (prefers-reduced-motion: reduce) { .halloween-bats { animation: none; } }
+@media (max-width: 1150px) {
+  .halloween-hero-note { display: none; }
+}
+@media (max-width: 1000px) {
+  .halloween-pumpkins { left: 3%; bottom: 4px; }
+  .halloween-pumpkins > svg:first-child { width: clamp(38px, 6vw, 56px); }
+  .halloween-pumpkins > svg:last-child { width: clamp(28px, 4.5vw, 44px); }
+}
 @media (max-width: 540px) {
   .halloween-banner { gap: 9px; padding: 12px 5%; }
   .halloween-banner-pumpkin { width: 29px; height: 29px; }
   .halloween-date { font-size: 8px; letter-spacing: 1px; }
   .halloween-banner p { font-size: 11px; }
-  .halloween-pumpkins { bottom: 70px; }
-  .halloween-hero-note { bottom: 89px; font-size: 6px; letter-spacing: 1px; max-width: 145px; }
   .halloween-web { opacity: .3; }
 }

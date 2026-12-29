@@ -35,19 +35,26 @@ export default function UpdateAnnouncement() {
         // A missing release file or connection does not interrupt the collection.
       }
     }
-    const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const refreshIfOnline = () => {
+      if (navigator.onLine) void refresh();
+      else setNow(Date.now());
+    };
+    const visible = () => { if (document.visibilityState === 'visible') refreshIfOnline(); };
     const storage = (event: StorageEvent) => {
       if (event.key === DISMISSED_ANNOUNCEMENTS_KEY) setDismissed(parseDismissedAnnouncements(event.newValue));
     };
+    // On opening the app, the service worker can supply a cached release offline.
     void refresh();
-    const interval = window.setInterval(() => void refresh(), 5 * 60 * 1000);
-    window.addEventListener('focus', refresh);
+    const interval = window.setInterval(refreshIfOnline, 5 * 60 * 1000);
+    window.addEventListener('focus', refreshIfOnline);
+    window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', visible);
     window.addEventListener('storage', storage);
     return () => {
       controller.abort();
       window.clearInterval(interval);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', refreshIfOnline);
+      window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('storage', storage);
     };
@@ -73,9 +80,9 @@ export default function UpdateAnnouncement() {
     catch { /* Dismissal still works for this visit when storage is unavailable. */ }
   }
 
-  return <aside className="update-announcement" role="status" aria-label="Latest update">
+  return <div className="update-announcement" role="status" aria-label="Latest update">
     <span className="update-announcement-icon" aria-hidden="true"><Sparkles size={18} /></span>
     <div className="update-announcement-copy"><span className="update-announcement-badge">NEW UPDATE</span><strong>{release.title}</strong><p>{release.description}</p></div>
     <button className="icon-button update-announcement-dismiss" onClick={dismiss} aria-label="Dismiss update announcement"><X size={16} /></button>
-  </aside>;
+  </div>;
 }

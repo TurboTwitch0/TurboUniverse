@@ -9,7 +9,6 @@
 .christmas-player .christmas-quick-play { display: grid; place-items: center; flex: 0 0 44px; min-height: 44px; margin-right: 6px; background: #f1d49a; color: #112e24; border: 1px solid #f1d49a; border-radius: 10px; }
 .christmas-player .christmas-quick-play:hover { background: #ffe7b7; }
 .christmas-player .christmas-quick-play:disabled { opacity: .7; cursor: wait; }
-.christmas-lounge:has(.christmas-player[hidden]), .christmas-lounge:has(.christmas-player.is-docked) { grid-template-columns: minmax(0, 1fr); }
 .header-actions .header-radio-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; color: var(--accent); }
 .header-radio-button { position: relative; }
 .radio-playing-dot { position: absolute; top: 7px; right: 6px; width: 6px; height: 6px; background: #74ca9c; border-radius: 50%; box-shadow: 0 0 0 2px var(--theme-background); }

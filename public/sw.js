@@ -1,5 +1,5 @@
 /* TurboUniverse: retain the app shell and last successful project list offline. */
-const VERSION = 'v33-discovery-controls';
+const VERSION = 'v34-local-ai';
 const SHELL_CACHE = `turbo-universe-shell-${VERSION}`;
 const PROJECT_CACHE = `turbo-universe-projects-${VERSION}`;
 let projectRequestSequence = 0;
@@ -9,7 +9,7 @@ let shellRequestSequence = 0;
 let newestCompleteShellRequest = 0;
 let shellSnapshotWrites = Promise.resolve();
 const SHELL_FILES = [
-  '/', '/release.json', '/offline-assets.json', '/manifest.webmanifest', '/favicon.svg', '/icon.svg', '/icon-192.png', '/icon-512.png',
+  '/', '/release.json', '/offline-assets.json', '/local-ai-notices.txt', '/manifest.webmanifest', '/favicon.svg', '/icon.svg', '/icon-192.png', '/icon-512.png',
   '/images/cinematic-horizon.webp', '/images/cinematic-nebula.webp',
   '/images/winter-orbit.webp', '/images/winter-orbit-mobile.webp',
   '/images/christmas-forest.webp', '/images/christmas-forest-mobile.webp',
@@ -50,6 +50,24 @@ self.addEventListener('install', (event) => {
   })());
 });
 
+// Carry over only identical hashed runtimes that this browser already requested.
+// An upgrade must never opt a visitor into a model or runtime download.
+async function retainOptionalAssets(keys) {
+  const previous = keys.filter(key => key.startsWith('turbo-universe-shell-') && key !== SHELL_CACHE);
+  if (!previous.length) return;
+  const shell = await caches.open(SHELL_CACHE);
+  const manifest = await shell.match('/offline-assets.json');
+  const assets = manifest && (await manifest.json()).onDemand;
+  if (!Array.isArray(assets)) return;
+  for (const asset of assets) {
+    if (typeof asset !== 'string' || !/^\/assets\/[\w.-]+\.(js|wasm)$/.test(asset) || await shell.match(asset)) continue;
+    for (const key of previous) {
+      const response = await (await caches.open(key)).match(asset);
+      if (response?.ok) { await shell.put(asset, response); break; }
+    }
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
@@ -65,6 +83,7 @@ self.addEventListener('activate', (event) => {
         }
       }
     } catch { /* Updating must still work when this device denies storage. */ }
+    try { await retainOptionalAssets(keys); } catch { /* Optional files can be requested again online. */ }
     await Promise.all(keys.filter((key) => key.startsWith('turbo-universe-') && ![SHELL_CACHE, PROJECT_CACHE].includes(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -164,7 +183,7 @@ self.addEventListener('fetch', (event) => {
   // Mutations, downloads, and every other API call keep their normal network behavior.
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) return;
 
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' && url.pathname !== '/local-ai-notices.txt') {
     const sequence = ++shellRequestSequence;
     let snapshot = Promise.resolve();
     const reply = (async () => {
