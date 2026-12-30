@@ -40,7 +40,7 @@ export default function CollectionToolbar({ ref, projects, savedCount, resultCou
     // Search opens directly on the results, even with stats and recent worlds above them.
     if (enteringCollection) {
       const destination = control === 'search' ? target.closest('.collection-toolbar')
-        : target.closest('.projects-section')?.querySelector('.section-heading');
+        : target.closest('.projects-section')?.querySelector('.section-kicker');
       destination?.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
     target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });

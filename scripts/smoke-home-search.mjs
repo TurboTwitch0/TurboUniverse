@@ -90,6 +90,11 @@ async function verifyHomeViewport() {
     assert.equal(page.url(), origin + '/', 'The scroll cue keeps the visitor on the home page');
     await page.getByRole('button', { name: 'Find your next world' }).click();
     await page.locator('.collection-page').waitFor();
+    if (height >= 800) {
+      assert.ok(await page.locator('.collection-page .section-kicker').evaluate(el =>
+        el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+      ), 'The sticky header leaves the collection introduction visible');
+    }
     await page.context().close();
   }
   console.log('PASS Full-screen home artwork, story, scroll cue and collection navigation');
