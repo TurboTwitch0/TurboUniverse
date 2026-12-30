@@ -51,7 +51,7 @@
   .site-header:has(.main-nav.open) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 65px auto;
+    grid-template-rows: calc(var(--header-height) - 1px) auto;
     height: auto;
     row-gap: 0;
     background: var(--theme-panel);

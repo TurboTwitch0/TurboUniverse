@@ -22,56 +22,26 @@ body:has(.app-shell[data-winter]) { background: #061d20; }
 .app-shell[data-winter] :is(main, .world-stage, .universe-showcase, .neptune-section, .popular-worlds, .projects-section, .ai-section, .story-page) { background-color: transparent; }
 .app-shell[data-winter] .site-header { background: #092924f5; border-color: #bb975b66; box-shadow: 0 4px 24px #00131140; }
 .app-shell[data-winter] .brand { color: #f8e6bd; }
-.app-shell[data-winter] .atmosphere-toolbar { background: #0b2a26ed; border-color: #d4bd7a30; }
+.app-shell[data-winter] .appearance-bar { background: #0b2a26ed; border-color: #d4bd7a30; }
 .app-shell[data-winter] .update-announcement { background: #12332df0; border-color: #d4bd7a30; }
+.app-shell[data-winter] .main-nav.open { background: #0b2a26fa; }
 .app-shell[data-winter] .christmas-lights { position: absolute; top: 0; inset-inline: 0; height: 15px; display: flex; align-items: flex-start; justify-content: space-around; gap: 8px; overflow: hidden; pointer-events: none; user-select: none; }
 .app-shell[data-winter] .christmas-lights::before { content: ''; position: absolute; top: 0; inset-inline: 0; height: 2px; background: #43745b; }
 .app-shell[data-winter] .christmas-lights > span { position: relative; flex: none; width: 6px; height: 9px; margin-top: 3px; border-radius: 2px 2px 50% 50%; background: var(--bulb-color); box-shadow: 0 1px 11px var(--bulb-color); }
 .app-shell[data-winter] .christmas-lights > span::before { content: ''; position: absolute; top: -3px; left: 1px; width: 4px; height: 3px; border-radius: 1px; background: #8f9564; }
-.christmas-lounge { display: flex; align-items: center; gap: 20px; }
-.winter-banner-controls { display: flex; align-items: center; gap: 4px; }
-.christmas-lounge .winter-snow-toggle,
-.christmas-lounge .winter-dismiss,
-.christmas-lounge .winter-still-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  gap: 7px;
-  min-width: 44px;
-  min-height: 44px;
-  height: auto;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 10px;
-  color: var(--theme-muted);
-  background: transparent;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.christmas-lounge .winter-dismiss:hover, .christmas-lounge .winter-snow-toggle:hover { background: var(--theme-panel-raised); color: var(--theme-text); }
-.christmas-lounge .christmas-player:not(.is-docked) {
-  width: 285px;
-  min-width: 0;
-  border: 0;
-  border-radius: 12px;
-  background: var(--theme-panel-raised);
-  box-shadow: none;
-  --radio-ink: var(--theme-text);
-  --radio-muted: var(--theme-muted);
-  color: var(--radio-ink);
-}
-.christmas-player:not(.is-docked) .christmas-player-toggle { padding: 0 9px 0 12px; min-height: 48px; gap: 8px; }
-.christmas-player:not(.is-docked) .christmas-player-icon { width: 20px; height: 20px; color: var(--accent); background: none; border: 0; }
-.christmas-player:not(.is-docked) .christmas-player-toggle strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: 13px; font-weight: 500; }
-.christmas-player:not(.is-docked) .christmas-player-toggle small,
-.christmas-player:not(.is-docked) .christmas-player-hide span { display: none; }
-.christmas-player:not(.is-docked) .christmas-quick-play { background: var(--accent); color: var(--accent-ink); border: 0; margin: 0; }
-.christmas-player:not(.is-docked) .christmas-player-hide { border: none; margin: 0 2px; }
-.christmas-player:not(.is-docked) .christmas-player-hide:hover { color: var(--theme-text); background: var(--theme-panel); }
-.christmas-player:not(.is-docked) button:focus-visible { outline-color: var(--accent); }
+.christmas-lounge { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 365px); align-items: start; gap: 25px; padding: 22px 6.2%; background: linear-gradient(110deg, #173e31e8, #102b28dd 57%, #4c2933c4); border-bottom: 1px solid #d4bd7a55; }
+.christmas-lounge .winter-banner { align-self: center; padding: 0; gap: 16px; border: 0; background: none; }
+.app-shell[data-winter] .christmas-lounge .winter-banner { background: none; }
+.christmas-lounge .winter-banner-symbol { background: #e3bd6512; color: #f1d99f; border-color: #f1d99f55; box-shadow: none; border-radius: 50%; }
+.christmas-lounge .winter-banner-copy p { font-size: 16px; color: #f5f1df; }
+.christmas-lounge .winter-banner-copy p > span { display: block; font-size: 11px; margin-top: 4px; color: #c5d6ca; font-weight: 400; }
+.christmas-lounge .winter-edition-label { color: #f0cc8b; font-size: 8px; letter-spacing: 2px; }
+.christmas-lounge .winter-banner-controls { gap: 3px; }
+.christmas-lounge .winter-snow-toggle { color: #f7edd1; background: #12342c; border-color: #b6cb9e55; }
+.christmas-lounge .winter-dismiss { color: #c6d7c9; }
+.christmas-lounge .winter-dismiss:hover, .christmas-lounge .winter-snow-toggle:hover { background: #2e5140; }
 .app-shell[data-winter] .site-footer { background: #07221de6; border-top: 1px solid #b89e5d55; padding-bottom: 30px; }
-.app-shell[data-winter] :is(.project-card, .showcase-catalog, .showcase-ai, .world-stage-frame, .ai-preview, .ai-workspace, .empty-state, .cbai-sample-tour) { background-color: var(--theme-panel); border-color: var(--theme-line); box-shadow: inset 0 1px #fff3cb0d, 0 14px 35px #00141130; }
+.app-shell[data-winter] :is(.project-card, .showcase-catalog, .showcase-ai, .world-stage-frame, .collection-stats, .ai-preview, .ai-workspace, .empty-state, .cbai-browser-check, .ai-model-panel, .ai-chat-panel, .ai-start-panel) { background-color: var(--theme-panel); border-color: var(--theme-line); box-shadow: inset 0 1px #fff3cb0d, 0 14px 35px #00141130; }
 .app-shell[data-winter] :is(.showcase-world-row, .showcase-prompt, .neptune-orbit-scene .orbit-world) { background: var(--theme-panel); }
 .app-shell[data-winter] :is(.project-dialog, .detail-dialog, .install-dialog, .appearance-dialog) { border-top: 3px solid #c7a66a; }
 .app-shell[data-winter] .section-kicker > .short-line { background: linear-gradient(90deg, #d6b66f, #c74d5a); }
@@ -124,10 +94,29 @@ body:has(.app-shell[data-winter]) { background: #061d20; }
   box-shadow: 0 4px 24px #34606a0c;
 }
 :root[data-scheme='light'] .app-shell[data-winter] .brand { color: #1f5152; }
-:root[data-scheme='light'] .app-shell[data-winter] :is(.atmosphere-toolbar, .update-announcement) {
+:root[data-scheme='light'] .app-shell[data-winter] :is(.appearance-bar, .update-announcement, .main-nav.open) {
   background: #edf7f1f5;
   border-color: var(--theme-line);
 }
+:root[data-scheme='light'] .app-shell[data-winter] .christmas-lounge {
+  background: linear-gradient(110deg, #e5f2e7f0, #edf4e7ee 57%, #f4eae8eb);
+  border-color: #c2d6c5;
+}
+:root[data-scheme='light'] .app-shell[data-winter] .winter-banner-symbol {
+  color: #376f58;
+  background: #f9fff4cc;
+  border-color: #adcbb9;
+}
+:root[data-scheme='light'] .app-shell[data-winter] .winter-banner-copy p { color: var(--theme-text); }
+:root[data-scheme='light'] .app-shell[data-winter] .winter-banner-copy p > span { color: var(--theme-muted); }
+:root[data-scheme='light'] .app-shell[data-winter] .winter-edition-label { color: var(--christmas-red); }
+:root[data-scheme='light'] .app-shell[data-winter] .winter-snow-toggle {
+  color: var(--theme-text);
+  background: #f8fcf8;
+  border-color: #b6cdbd;
+}
+:root[data-scheme='light'] .app-shell[data-winter] .winter-dismiss { color: #44615b; }
+:root[data-scheme='light'] .app-shell[data-winter] :is(.winter-dismiss, .winter-snow-toggle):hover { background: #d9eadd; }
 :root[data-scheme='light'] .app-shell[data-winter] .site-footer { background: #e3eee6ed; border-color: #b9cebf; }
 :root[data-scheme='light'] .app-shell[data-winter] :is(.search-field, .appearance-mode) {
   color: var(--theme-text);
@@ -139,13 +128,14 @@ body:has(.app-shell[data-winter]) { background: #061d20; }
 :root[data-scheme='light'] .app-shell[data-winter] .search-field input::placeholder { color: #59756f; }
 :root[data-scheme='light'] .app-shell[data-winter] .section-kicker { color: var(--theme-muted); }
 :root[data-scheme='light'] .app-shell[data-winter] .dialog-backdrop { background: #153d3a8c; }
-:root[data-scheme='light'] .app-shell[data-winter] :is(.project-card, .showcase-catalog, .showcase-ai, .ai-preview, .ai-workspace, .empty-state, .cbai-sample-tour, .project-dialog, .detail-dialog, .install-dialog, .appearance-dialog) {
+:root[data-scheme='light'] .app-shell[data-winter] :is(.project-card, .showcase-catalog, .showcase-ai, .collection-stats, .ai-preview, .ai-workspace, .empty-state, .cbai-browser-check, .ai-model-panel, .ai-chat-panel, .ai-start-panel, .project-dialog, .detail-dialog, .install-dialog, .appearance-dialog) {
   --theme-background: #edf3e9; --theme-panel: #f7f8eef5; --theme-panel-raised: #e8efdf;
   --theme-text: #193c31; --theme-muted: #476356; --theme-line: #becfba;
   color: var(--theme-text); background-color: var(--theme-panel); border-color: var(--theme-line);
 }
 :root[data-scheme='light'] .app-shell[data-winter] .appearance-dialog .appearance-mode { background: var(--theme-background); }
 :root[data-scheme='light'] .app-shell[data-winter] .appearance-dialog .appearance-mode > button { color: var(--theme-text); }
+.app-shell[data-winter] .christmas-player:not(.is-docked) { width: 100%; }
 .winter-restore-button {
   display: inline-flex;
   align-items: center;
@@ -161,29 +151,40 @@ body:has(.app-shell[data-winter]) { background: #061d20; }
 }
 .winter-restore-button:hover { border-color: var(--accent); }
 .winter-restore-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-@media (max-width: 1120px) {
-  .christmas-lounge { gap: 8px; }
-  .christmas-lounge .winter-banner-controls > * > span { display: none; }
-  .christmas-lounge .christmas-player:not(.is-docked) { width: 242px; }
+.winter-banner-controls .winter-dismiss {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 50px;
+  width: auto;
+  height: 44px;
 }
-@media (max-width: 940px) {
-  .christmas-lounge { width: 100%; justify-content: space-between; }
-  .christmas-lounge .winter-banner-controls > * > span { display: inline; }
+.winter-dismiss > span { font-size: 9px; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .christmas-lounge { grid-template-columns: minmax(0, 1fr) minmax(270px, 330px); gap: 18px; }
+  .christmas-lounge .winter-banner-symbol { display: none; }
+  .christmas-lounge .winter-banner-copy p { font-size: 14px; }
+  .christmas-lounge .winter-snow-toggle { padding-inline: 10px; }
+  .christmas-lounge .winter-snow-toggle > span { display: none; }
 }
 @media (max-width: 640px) {
   .winter-restore-button { width: 44px; padding: 0; margin-left: auto; }
   .winter-restore-button > span { display: none; }
   .winter-restore-button + .season-trigger { margin-left: 0; }
 }
-@media (max-width: 540px) {
-  .christmas-lounge:has(.christmas-player:not([hidden], .is-docked)) .winter-banner-controls > * > span { display: none; }
-  .christmas-player:not(.is-docked) .christmas-player-icon { display: none; }
-  .christmas-lounge .christmas-player:not(.is-docked) { flex: 1; }
-  .christmas-player:not(.is-docked) .christmas-player-toggle { padding-inline: 9px 6px; gap: 3px; }
-}
 @media (max-width: 700px) {
-  .christmas-hero-baubles { width: 80px; }
+  .christmas-hero-baubles { width: min(80px, 20vw); }
   :root[data-theme][data-scheme] .app-shell[data-winter] { --christmas-background: url('/images/christmas-forest-mobile.webp'); }
+  .christmas-lounge { grid-template-columns: minmax(0, 1fr); padding: 18px 5%; gap: 16px; }
+  .christmas-lounge .winter-banner { gap: 8px; }
+  .christmas-lounge .winter-banner-copy { flex: 1; }
+  .christmas-lounge .winter-banner-copy p { font-size: 14px; }
+  .christmas-lounge .winter-banner-copy p > span { font-size: 10px; max-width: 250px; }
+  .christmas-lounge .winter-banner-controls { margin-left: auto; }
   .christmas-ornaments { width: 190%; left: -45%; }
   .app-shell[data-winter] .christmas-lights > span:nth-child(even) { display: none; }
+}
+
+@media (max-width: 750px) and (max-height: 700px) {
+  .christmas-hero-baubles { width: min(48px, 12vw); right: 0; }
 }

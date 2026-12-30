@@ -47,6 +47,54 @@ async function verifyLayout(page, layout) {
   assert.deepEqual(clipped, []);
 }
 
+async function verifyHomeViewport() {
+  for (const [width, height, mode] of [
+    [1366, 660, 'space'], [2560, 1440, 'earth'], [1600, 521, 'space'],
+    [390, 844, 'space'], [320, 568, 'space'], [844, 390, 'earth'],
+  ]) {
+    const page = await newPage(width, height);
+    await page.addInitScript(({ mode, id }) => {
+      localStorage.setItem('turbo-universe-appearance', JSON.stringify({ mode, season: 'winter', scheme: 'dark' }));
+      localStorage.setItem('turbo-universe-recent-worlds', JSON.stringify([id]));
+    }, { mode, id: chat.id });
+    await page.route('**/release.json', route => route.fulfill({ json: {
+      id: 'viewport-test', title: 'An update', description: 'New worlds are available.', publishedAt: new Date(Date.now() - 60000).toISOString(),
+    } }));
+    await ready(page);
+    await page.getByRole('status', { name: 'Latest update' }).waitFor();
+    await page.locator('.personal-shortcut').first().waitFor();
+    const bounds = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const hero = rect('.cinematic-hero');
+      const artwork = getComputedStyle(document.querySelector('.cinematic-hero'));
+      const sections = ['.update-announcement', '.atmosphere-toolbar', '.hero-search', '.personal-launchpad', '.popular-worlds', '#projects'];
+      return {
+        fillsScreen: artwork.backgroundImage.includes('url(') && artwork.backgroundSize.includes('cover') &&
+          hero.top === rect('.site-header').bottom && hero.left === 0 &&
+          hero.width === innerWidth && Math.abs(hero.bottom - innerHeight) < 1,
+        fits: rect('.hero-actions').bottom <= rect('.hero-bottom').top && rect('.hero-bottom').bottom <= innerHeight,
+        visibleEarly: sections.filter(selector => rect(selector).top < innerHeight),
+      };
+    });
+    assert.deepEqual(bounds, { fillsScreen: true, fits: true, visibleEarly: [] }, 'First screen at ' + width + '×' + height);
+    await page.getByRole('button', { name: 'The life of Turbo' }).click();
+    await page.locator('.film-dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.film-dialog').waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Begin exploring' }).click();
+    await page.waitForFunction(() => {
+      const controls = document.querySelector('.appearance-bar').getBoundingClientRect();
+      return controls.top >= document.querySelector('.site-header').getBoundingClientRect().bottom && controls.bottom <= innerHeight;
+    });
+    if (height >= 568) assert.ok(await homeSearch(page).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    assert.equal(page.url(), origin + '/', 'The scroll cue keeps the visitor on the home page');
+    await page.getByRole('button', { name: 'Find your next world' }).click();
+    await page.locator('.collection-page').waitFor();
+    await page.context().close();
+  }
+  console.log('PASS Full-screen home artwork, story, scroll cue and collection navigation');
+}
+
 async function verifySearch() {
   const page = await newPage(1440, 900);
   const initial = '/?campaign=test&type=app&sort=az&category=Tools';
@@ -212,6 +260,7 @@ async function verifyOffline() {
 
 try {
   browser = await chromium.launch({ executablePath, headless: true });
+  await verifyHomeViewport();
   await verifySearch();
   await verifyMobile();
   await verifyDirectLaunch();

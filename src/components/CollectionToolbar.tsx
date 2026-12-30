@@ -6,7 +6,7 @@ import type { CollectionLayout } from '../useCollectionLayout';
 import type { useDiscoveryState } from '../useDiscoveryState';
 
 export type DiscoveryControl = 'search' | 'category' | 'sort' | 'active-filter' | 'all-worlds';
-export type ToolbarHandle = { focusControl: (control: DiscoveryControl, showHeading?: boolean) => boolean };
+export type ToolbarHandle = { focusControl: (control: DiscoveryControl, enteringCollection?: boolean) => boolean };
 
 type Props = {
   ref: Ref<ToolbarHandle>;
@@ -29,7 +29,7 @@ export default function CollectionToolbar({ ref, projects, savedCount, resultCou
   const categoryRef = useRef<HTMLSelectElement>(null);
   const sortRef = useRef<HTMLSelectElement>(null);
 
-  function focusControl(control: DiscoveryControl, showHeading = false) {
+  function focusControl(control: DiscoveryControl, enteringCollection = false) {
     const target = control === 'search' ? searchRef.current
       : control === 'category' ? categoryRef.current
       : control === 'sort' ? sortRef.current
@@ -37,8 +37,12 @@ export default function CollectionToolbar({ ref, projects, savedCount, resultCou
       : filtersRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
     if (!target) return false;
     target.focus({ preventScroll: true });
-    // Show the collection heading for a new destination, without moving a visible toolbar on reset.
-    if (showHeading) target.closest('.projects-section')?.querySelector('.section-heading')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // Search opens directly on the results, even with stats and recent worlds above them.
+    if (enteringCollection) {
+      const destination = control === 'search' ? target.closest('.collection-toolbar')
+        : target.closest('.projects-section')?.querySelector('.section-heading');
+      destination?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
     target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     return true;
   }

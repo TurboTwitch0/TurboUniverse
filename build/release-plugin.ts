@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'Local AI on more devices',
-        description: 'AI studio now runs on CPU or WebGPU. Your prompts stay on this device.',
+        title: 'Full-screen homepage restored',
+        description: 'The artwork fills the first screen again. Scroll down for search, shortcuts and your collection.',
       }, null, 2) + '\n';
     },
     configureServer(server) {

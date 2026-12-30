@@ -44,6 +44,7 @@ export default function AppearanceControls({ preferences, onChange, season, wint
         <button className={preferences.scheme === 'light' ? 'active' : ''} aria-label="Light" title="Light" aria-pressed={preferences.scheme === 'light'} onClick={() => onChange({ ...preferences, scheme: 'light' })}><Sun size={15} /><span>Light</span></button>
         <button className={preferences.scheme === 'dark' ? 'active' : ''} aria-label="Dark" title="Dark" aria-pressed={preferences.scheme === 'dark'} onClick={() => onChange({ ...preferences, scheme: 'dark' })}><Moon size={15} /><span>Dark</span></button>
       </div>
+      <span className="appearance-tagline">Your world. Your perspective.</span>
       {winterPreferences.display === 'off' && <button className="winter-restore-button" aria-label="Show Christmas" title="Show Christmas"
         onClick={() => { trigger.current?.focus(); onWinterChange({ ...winterPreferences, display: 'on' }); }}>
         <TreePine size={17} aria-hidden="true" /><span>Show Christmas</span>

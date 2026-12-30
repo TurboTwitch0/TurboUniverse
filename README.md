@@ -47,7 +47,7 @@ Curated destinations match stable record IDs or verified URLs, so an unrelated i
 
 The cinematic story is a creative introduction to Turbo’s work, rather than a factual personal biography.
 
-The default is Space + Light with a professional white, black, and blue palette. Dark mode uses near-black surfaces and an icy blue accent. The centered TurboUniverse title sits over cinematic space artwork. Grid cards show website and app names over their covers. List rows pair the name with a thumbnail. Earth mode uses landscapes, and uploaded covers take precedence in both modes. The home page puts TurboChat, TurboGames, TurboStocks, and Orbit Study above the orbital showcase and Neptune discovery section. Cinematic background images are compressed, hosted locally, and available offline.
+The default is Space + Light with a professional white, black, and blue palette. Dark mode uses near-black surfaces and an icy blue accent. The artwork and centered TurboUniverse title fill the first screen below the header. Scroll down or choose **Begin exploring** for display controls, search, shortcuts and featured worlds. **Find your next world** opens the collection directly. Grid cards show website and app names over their covers. List rows pair the name with a thumbnail. Earth mode uses landscapes, and uploaded covers take precedence in both modes. Popular worlds follow the orbital showcase and Neptune discovery section. Cinematic background images are compressed, hosted locally, and available offline.
 
 ## Orbital discovery
 
