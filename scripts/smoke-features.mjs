@@ -152,6 +152,31 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.screenshot({ path: '/tmp/turbo-seasons-checks/mobile-orbit.png' });
 
+  const festive = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/Chicago' });
+  festive.on('pageerror', error => errors.push(error.message));
+  await festive.clock.install({ time: new Date('2027-01-01T05:59:50Z') });
+  await festive.goto(origin);
+  await festive.locator('.winter-scene').waitFor();
+  await festive.clock.fastForward(15_000);
+  await festive.locator('.hero[data-new-year="2027"]').waitFor();
+  assert.equal(await festive.locator('.winter-scene').count(), 0);
+  await festive.getByRole('button', { name: 'Launch fireworks' }).click();
+  await festive.emulateMedia({ reducedMotion: 'reduce' });
+  const change = festive.getByRole('button', { name: 'Change firework colors' });
+  await change.waitFor();
+  const fireworks = festive.locator('.new-year-fireworks');
+  const snapshot = () => fireworks.evaluate(canvas => canvas.toDataURL());
+  const still = await snapshot();
+  await festive.clock.fastForward(3000);
+  assert.ok(await snapshot() === still, 'Reduced motion keeps the fireworks still');
+  await change.click();
+  await festive.waitForFunction(previous => document.querySelector('.new-year-fireworks').toDataURL() !== previous, still);
+  await festive.clock.fastForward(7 * 24 * 60 * 60 * 1000);
+  await festive.locator('.winter-scene').waitFor();
+  assert.equal(await fireworks.count(), 0, 'January 8 restores the usual homepage without a reload');
+  await festive.close();
+  console.log('PASS local New Year rollover, fireworks, reduced motion and automatic expiry.');
+
   const calendarContext = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/Chicago' });
   const calendar = await calendarContext.newPage();
   await calendar.clock.install({ time: new Date('2027-03-01T05:59:30.000Z') });

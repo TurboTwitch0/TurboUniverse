@@ -21,6 +21,7 @@ import './collection.css';
 import './halloween.css';
 import './winter.css';
 import './christmas.css';
+import './new-year.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>,

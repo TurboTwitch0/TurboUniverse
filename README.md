@@ -136,6 +136,8 @@ Choose **Earth** or **Space**, then **Light** or **Dark** in the appearance bar.
 
 The restored T orbit has clickable project satellites. Tap the T or **Spin the universe** to discover a random real project. Star projects to save them on this device, then use the **Saved** filter to find them again. Saved worlds work for visitors too and do not change the public collection.
 
+The **New Year edition** runs January 1–7 each year on the visitor’s local calendar. Choose **Launch fireworks** on the homepage for a new burst of color. With motion turned off on the device or in Appearance options, **Change firework colors** switches the still illustration instead. The regular homepage returns at midnight on January 8 without changing saved preferences.
+
 The **winter and Christmas edition** replaces the plain page canvas with snowy blue and evergreen colors, frosted panels, Christmas lights, and snow-covered trees. Snowfall stays in view as you scroll through every section. The cinematic Space and Earth hero backgrounds remain available. Pause or resume the snowfall from the winter banner. Hide decorations there and restore them with **Show Christmas** in the appearance bar or **Appearance options → Winter decorations**; both choices persist on your device. Automatic winter runs November–February in the north and May–August in the south, with manual season previews taking priority. “Always on” keeps winter available all year. Snow pauses in background tabs and follows device and site motion preferences.
 
 ## Update announcements

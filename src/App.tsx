@@ -9,6 +9,7 @@ import PopularWorlds from './components/PopularWorlds';
 import UpdateAnnouncement from './components/UpdateAnnouncement';
 import { useAppearance } from './useAppearance';
 import { HalloweenBanner, HalloweenScene } from './components/HalloweenDecor';
+import NewYearFireworks from './components/NewYearFireworks';
 import { ChristmasLights, WinterBanner, WinterPageBackdrop, WinterScene } from './components/WinterAtmosphere';
 import { useWinterAtmosphere } from './useWinterAtmosphere';
 import ChristmasPlayer from './components/ChristmasPlayer';
@@ -149,8 +150,9 @@ function ProjectDetails({ project, onClose, onDelete, editable, saved, onToggleS
 }
 
 export default function App() {
-  const { preferences, setPreferences, season, isHalloween, winterSeason } = useAppearance();
+  const { preferences, setPreferences, season, isHalloween, newYear, winterSeason } = useAppearance();
   const winter = useWinterAtmosphere(winterSeason, preferences.motion);
+  const [fireworkLaunch, setFireworkLaunch] = useState(0);
   const [halloweenHidden, setHalloweenHidden] = useState(false);
   const halloween = isHalloween && !halloweenHidden;
   const winterActive = winter.active && !halloween;
@@ -431,7 +433,7 @@ export default function App() {
       main?.focus({ preventScroll: true });
       main?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }}>Skip to content</a>
-    <header className="site-header">{winterActive && <ChristmasLights />}<a href="#" className="brand" onClick={e => { e.preventDefault(); navigate('universe'); }} aria-label="TurboUniverse home"><Mark /><span>TURBO<span className="brand-light">UNIVERSE</span><sup>®</sup></span></a>
+    <header className="site-header">{winterActive && !newYear && <ChristmasLights />}<a href="#" className="brand" onClick={e => { e.preventDefault(); navigate('universe'); }} aria-label="TurboUniverse home"><Mark /><span>TURBO<span className="brand-light">UNIVERSE</span><sup>®</sup></span></a>
       <nav ref={navigationRef} className={mobileNav ? 'main-nav open' : 'main-nav'} aria-label="Main navigation" id="main-navigation"><button className={view === 'universe' ? 'active' : ''} aria-current={view === 'universe' ? 'page' : undefined} onClick={() => navigate('universe')}>The universe</button><button className={view === 'story' ? 'active' : ''} aria-current={view === 'story' ? 'page' : undefined} onClick={() => navigate('story')}>The story</button><button className={view === 'collection' ? 'active' : ''} aria-current={view === 'collection' ? 'page' : undefined} onClick={() => navigate('collection')}>My collection <span className="nav-count">{projects.length}</span></button><button className={view === 'ai' ? 'active' : ''} aria-current={view === 'ai' ? 'page' : undefined} onClick={() => openAI()}>AI studio</button><button className={`nav-chromebook-link ${view === 'chromebooks' ? 'active' : ''}`} aria-current={view === 'chromebooks' ? 'page' : undefined} title="AI (Chromebooks)" onClick={() => navigate('chromebooks')}><Sparkles size={13} />AI (Chromebooks)</button><a className="nav-foundry-link" href="/interface-foundry/" target="_blank" rel="noopener noreferrer" aria-label="Open Interface Foundry">Interface Foundry<ArrowUpRight size={13} /></a></nav>
       <div className="header-actions">
         <button className="icon-button header-radio-button" ref={radioRestoreRef} onClick={() => { setToast(''); setRadioRequest(current => current + 1); }}
@@ -459,24 +461,27 @@ export default function App() {
     </header>
 
     <main id="main-content" tabIndex={-1}>
-      {view === 'universe' && <section className="hero cinematic-hero" aria-labelledby="hero-title">
+      {view === 'universe' && <section className="hero cinematic-hero" data-new-year={newYear ?? undefined} aria-labelledby="hero-title">
         {halloween && <HalloweenScene />}
-        {winterActive && <WinterScene />}
+        {newYear ? <NewYearFireworks launch={fireworkLaunch} motion={winter.motionAllowed} /> : winterActive && <WinterScene />}
         <div className="hero-copy">
-          <div className="eyebrow hero-eyebrow">
+          {newYear ? <div className="new-year-date">{newYear}</div> : <div className="eyebrow hero-eyebrow">
             <span className="hero-coordinate">{winterActive ? 'THE CHRISTMAS EDITION' : 'A WORLD OF IDEAS'}</span>
             <span className="hero-eyebrow-line" /><span>BY TURBO</span>
-          </div>
+          </div>}
           <h1 id="hero-title" aria-label="TurboUniverse"><span className="hero-title-prefix">TURBO</span>UNIVERSE</h1>
-          <p className="hero-lead">{winterActive ? 'All your worlds. Wrapped in wonder.' : 'All your worlds. One place.'}</p>
+          <p className="hero-lead">{newYear ? 'Happy New Year!' : winterActive ? 'All your worlds. Wrapped in wonder.' : 'All your worlds. One place.'}</p>
           <p className="hero-description">Find your next favorite website. Keep your worlds close.<br />Bring your ideas to life with free, on-device AI.</p>
           <div className="hero-actions">
+            {newYear && <button className="new-year-launch" onClick={() => setFireworkLaunch(current => current + 1)}>
+              <Sparkles size={18} aria-hidden="true" />{winter.motionAllowed ? 'Launch fireworks' : 'Change firework colors'}
+            </button>}
             <button className="primary-button" onClick={explore}>Find your next world <ArrowUpRight size={18} /></button>
             <button className="film-button" onClick={() => setFilm(true)}><CirclePlay size={19} strokeWidth={1.4} /> The life of Turbo</button>
           </div>
         </div>
         <div className="hero-bottom">
-          <span>01 / A UNIVERSE IN THE MAKING</span>
+          <span>{newYear ? 'JAN 1–7 / NEW YEAR EDITION' : '01 / A UNIVERSE IN THE MAKING'}</span>
           <button onClick={beginExploring}>BEGIN EXPLORING <ArrowDown size={13} /></button>
           <span className="hero-live"><span className="status-dot" /> {projects.length} WORLDS &amp; COUNTING</span>
         </div>

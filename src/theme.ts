@@ -18,6 +18,11 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
   mode: 'space', scheme: 'light', palette: 'classic', season: 'auto', hemisphere: 'north', motion: true,
 };
 
+/** The celebration follows the visitor's calendar, independent of season previews. */
+export function newYearWeek(date: Date): number | null {
+  return date.getMonth() === 0 && date.getDate() <= 7 ? date.getFullYear() : null;
+}
+
 /** Meteorological seasons follow the visitor's local calendar. */
 export function seasonForDate(date: Date, hemisphere: 'north' | 'south' = 'north'): Season {
   const month = date.getMonth();

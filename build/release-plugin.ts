@@ -48,8 +48,8 @@ export function releasePlugin(): Plugin {
       release = JSON.stringify({
         id: commitIdentifier(config.root),
         publishedAt: new Date().toISOString(),
-        title: 'Full-screen homepage restored',
-        description: 'The artwork fills the first screen again. Scroll down for search, shortcuts and your collection.',
+        title: 'New Year fireworks',
+        description: 'Light up the homepage January 1–7. Each launch brings a new mix of colors.',
       }, null, 2) + '\n';
     },
     configureServer(server) {

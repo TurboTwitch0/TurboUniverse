@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_APPEARANCE, parseAppearancePreferences, resolveSeason, seasonForDate } from '../src/theme.ts';
+import { DEFAULT_APPEARANCE, newYearWeek, parseAppearancePreferences, resolveSeason, seasonForDate } from '../src/theme.ts';
 
 const date = (month, day, year = 2026) => new Date(year, month - 1, day, 12);
+
+test('New Year week runs January 1–7 in local time and uses the current year', () => {
+  assert.equal(newYearWeek(new Date(2026, 11, 31, 23, 59, 59, 999)), null);
+  assert.equal(newYearWeek(new Date(2027, 0, 1)), 2027);
+  assert.equal(newYearWeek(new Date(2027, 0, 7, 23, 59, 59, 999)), 2027);
+  assert.equal(newYearWeek(new Date(2027, 0, 8)), null);
+  assert.equal(newYearWeek(new Date(2027, 1, 1)), null);
+  assert.equal(newYearWeek(new Date(2028, 0, 2)), 2028);
+});
 
 test('automatic seasons change at local calendar boundaries, including the year rollover', () => {
   const cases = [
